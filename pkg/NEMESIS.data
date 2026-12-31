@@ -4,10 +4,10 @@ version=1.2
 id=yaalm
 name=gen5w-YAALM
 type=service
-package-version=0.6.1
+package-version=0.7.0
 favicon=icon.png
-changelog="New icon, Advanced page, choice of light change limit"
-short-desc="Yet Another Ambient Light Mod: static, speed limit, efficiency"
+changelog="Color mode: random on start, by day or on a timer"
+short-desc="Yet Another Ambient Light Mod: color, speed limit, efficiency"
 detailed-desc="Three calm modes for the EV6's ambient light: one color, three colors by the posted speed limit, or 3 to 7 by your efficiency. Changes the light as rarely as it can. Alpha version, at your own risk."
 os="CVEV.*"
 models="cvev_*"
@@ -27,7 +27,7 @@ mode=restart
 key=mode
 type=choice
 title=Mode
-choices=off:Off|static:Static|speed:Speed Limit|efficiency:Efficiency
+choices=off:Off|static:Color|speed:Speed Limit|efficiency:Efficiency
 default=off
 summary=Off gives the car its own light back.
 
@@ -40,19 +40,56 @@ default=car
 show-if=mode!=off
 
 [setting.2]
-key=static_color
-type=color
+key=static_kind
+type=choice
 title=Color
-choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc358:Amber|#ffcd76:Pale Yellow|#ffe8c8:Warm White|#ffffff:White|#e9ffdd:Mint White|#a6e25b:Lime|#84e562:Light Green|#51e176:Green|#3eee98:Spring Green|#2cfabd:Aqua Green|#19faed:Turquoise|#10e6fc:Cyan|#10bbfc:Sky Blue|#10a3fc:Light Blue|#106ffc:Blue|#1043f4:Deep Blue|#211cef:Indigo|#521cef:Blue Violet|#881def:Violet|#b723ea:Purple|#d51bc0:Magenta|#eb0e99:Pink|#f60660:Rose
-default=#10a3fc
+choices=one:One color|start:Random on start|day:Color of the day|timer:Random on a timer
+default=one
+summary=Random on start is a new one each time the car is switched on. The color of the day stays for every drive of it.
 show-if=mode=static
 
 [setting.3]
+key=static_color
+type=color
+title=Pick a Color
+choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc358:Amber|#ffcd76:Pale Yellow|#ffe8c8:Warm White|#ffffff:White|#e9ffdd:Mint White|#a6e25b:Lime|#84e562:Light Green|#51e176:Green|#3eee98:Spring Green|#2cfabd:Aqua Green|#19faed:Turquoise|#10e6fc:Cyan|#10bbfc:Sky Blue|#10a3fc:Light Blue|#106ffc:Blue|#1043f4:Deep Blue|#211cef:Indigo|#521cef:Blue Violet|#881def:Violet|#b723ea:Purple|#d51bc0:Magenta|#eb0e99:Pink|#f60660:Rose
+default=#10a3fc
+show-if=static_kind=one
+
+[setting.4]
+key=static_every
+type=choice
+title=New Color Every
+default=15
+choices=1:1 minute|5:5 minutes|10:10 minutes|15:15 minutes|30:30 minutes|60:1 hour|120:2 hours
+show-if=static_kind=timer
+
+[setting.5]
+key=static_from
+type=choice
+title=Pick From
+default=vivid
+choices=vivid:Vivid, all but the whites|all:All 27|reds:Reds: Red Orange, Red, Rose, Pink, Magenta|greens:Greens: Lime, Light Green, Green, Spring Green, Aqua Green|blues:Blues: Cyan, Sky Blue, Light Blue, Blue, Deep Blue, Indigo|primaries:Primaries: Red, Green, Deep Blue|whites:Whites: Warm White, White, Mint White|own:My own, set them below
+show-if=static_kind!=one
+
+[setting.6]
+key=static_hour
+type=checkbox
+title=Flash on the Hour
+default=0
+summary=Twice, by the clock of the head unit. Uses 4 light changes.
+show-if=mode=static
+
+[setting.7]
+key=start_text
+type=hidden
+
+[setting.8]
 type=heading
 title=Colors
 show-if=mode=speed
 
-[setting.4]
+[setting.9]
 key=speed_color_low
 type=color
 title=Below Range
@@ -60,7 +97,7 @@ choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc3
 default=#10a3fc
 show-if=mode=speed
 
-[setting.5]
+[setting.10]
 key=speed_color_within
 type=color
 title=Within Range
@@ -68,7 +105,7 @@ choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc3
 default=#ffffff
 show-if=mode=speed
 
-[setting.6]
+[setting.11]
 key=speed_color_over
 type=color
 title=Over the Limit
@@ -76,14 +113,14 @@ choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc3
 default=#fe0145
 show-if=mode=speed
 
-[setting.7]
+[setting.12]
 key=speed_none_same
 type=checkbox
 title=No Posted Limit: Same as Within Range
 default=1
 show-if=mode=speed
 
-[setting.8]
+[setting.13]
 key=speed_color_none
 type=color
 title=No Posted Limit
@@ -91,12 +128,12 @@ choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc3
 default=#881def
 show-if=speed_none_same=0
 
-[setting.9]
+[setting.14]
 type=heading
 title=Limits
 show-if=mode=speed
 
-[setting.10]
+[setting.15]
 key=speed_under
 type=slider
 title=Lower Limit
@@ -108,7 +145,7 @@ unit=mph or km/h
 default=10
 show-if=mode=speed
 
-[setting.11]
+[setting.16]
 key=speed_over_match
 type=checkbox
 title=Upper Limit: Match the Car's Offset
@@ -116,7 +153,7 @@ default=0
 summary=The Highway Driving Assist offset set in the car is the upper limit. Until it is known, your own counts.
 show-if=mode=speed
 
-[setting.12]
+[setting.17]
 key=speed_over
 type=slider
 title=Upper Limit
@@ -128,14 +165,14 @@ unit=mph or km/h
 default=5
 show-if=speed_over_match=0
 
-[setting.13]
+[setting.18]
 key=speed_text
 type=info
 title=Range
 summary=Filled in a moment after a change.
 show-if=mode=speed
 
-[setting.14]
+[setting.19]
 key=speed_flash
 type=choice
 title=Flash on Change
@@ -144,12 +181,12 @@ default=off
 summary=When the posted limit changes, the light goes off and on twice, in 4 seconds. Each time is 4 more light changes, and possibly more wear.
 show-if=mode=speed
 
-[setting.15]
+[setting.20]
 type=heading
 title=Delays
 show-if=mode=speed
 
-[setting.16]
+[setting.21]
 key=speed_grace
 type=slider
 title=Grace Period
@@ -161,7 +198,7 @@ unit=seconds
 default=5
 show-if=mode=speed
 
-[setting.17]
+[setting.22]
 key=speed_giveup
 type=choice
 title=Ignore the Limit After
@@ -170,12 +207,12 @@ default=60
 summary=Over for this long, the posted limit is taken to be wrong: within range, until you slow down to the upper limit.
 show-if=mode=speed
 
-[setting.18]
+[setting.23]
 type=heading
 title=Colors
 show-if=mode=efficiency
 
-[setting.19]
+[setting.24]
 key=eff_color_low
 type=color
 title=Inefficient
@@ -183,7 +220,7 @@ choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc3
 default=#fe0145
 show-if=mode=efficiency
 
-[setting.20]
+[setting.25]
 key=eff_color_mid
 type=color
 title=Average
@@ -191,7 +228,7 @@ choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc3
 default=#ffc358
 show-if=mode=efficiency
 
-[setting.21]
+[setting.26]
 key=eff_color_high
 type=color
 title=Efficient
@@ -199,7 +236,7 @@ choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc3
 default=#51e176
 show-if=mode=efficiency
 
-[setting.22]
+[setting.27]
 key=eff_steps
 type=choice
 title=Color Steps
@@ -208,12 +245,12 @@ default=5
 summary=More steps mean more light changes, and possibly more wear.
 show-if=mode=efficiency
 
-[setting.23]
+[setting.28]
 type=heading
 title=Efficiency Levels
 show-if=mode=efficiency
 
-[setting.24]
+[setting.29]
 key=eff_kilowatch
 type=checkbox
 title=Use Kilowatch Average
@@ -221,11 +258,11 @@ default=0
 summary=The average of all drives in Kilowatch's log.
 show-if=mode=efficiency
 
-[setting.25]
+[setting.30]
 key=view
 type=hidden
 
-[setting.26]
+[setting.31]
 key=eff_average
 type=number
 title=Your Average Efficiency
@@ -236,7 +273,7 @@ unit=mi/kWh
 default=3.8
 show-if=view=mi
 
-[setting.27]
+[setting.32]
 key=eff_average_km
 type=number
 title=Your Average Efficiency
@@ -247,7 +284,7 @@ unit=kWh/100 km
 default=16.4
 show-if=view=km
 
-[setting.28]
+[setting.33]
 key=eff_follow
 type=choice
 title=Follow
@@ -256,14 +293,14 @@ default=drive
 summary=Since Recharge is the average the car keeps itself. This Drive starts when the car is switched on.
 show-if=mode=efficiency
 
-[setting.29]
+[setting.34]
 key=eff_text
 type=info
 title=Levels
 summary=Filled in a moment after a change.
 show-if=mode=efficiency
 
-[setting.30]
+[setting.35]
 key=eff_worse
 type=slider
 title=Inefficient
@@ -275,7 +312,7 @@ unit=%
 default=10
 show-if=mode=efficiency
 
-[setting.31]
+[setting.36]
 key=eff_better
 type=slider
 title=Efficient
@@ -287,12 +324,12 @@ unit=%
 default=10
 show-if=mode=efficiency
 
-[setting.32]
+[setting.37]
 type=heading
 title=Brightness
 show-if=mode!=off
 
-[setting.33]
+[setting.38]
 key=bright_set
 type=checkbox
 title=Set Brightness
@@ -300,7 +337,7 @@ default=0
 summary=Off keeps the brightness set in the car.
 show-if=mode!=off
 
-[setting.34]
+[setting.39]
 key=bright
 type=slider
 title=Brightness
@@ -310,7 +347,7 @@ step=1
 default=7
 show-if=bright_set=1
 
-[setting.35]
+[setting.40]
 key=bright_dim
 type=checkbox
 title=Dimmed in Dark
@@ -318,11 +355,19 @@ default=1
 summary=Lets the car dim the light when it is dark outside.
 show-if=bright_set=1
 
-[setting.36]
+[setting.41]
 type=heading
 title=More
 
-[setting.37]
+[setting.42]
+key=static_own
+type=multi
+title=My Own Colors
+choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc358:Amber|#ffcd76:Pale Yellow|#ffe8c8:Warm White|#ffffff:White|#e9ffdd:Mint White|#a6e25b:Lime|#84e562:Light Green|#51e176:Green|#3eee98:Spring Green|#2cfabd:Aqua Green|#19faed:Turquoise|#10e6fc:Cyan|#10bbfc:Sky Blue|#10a3fc:Light Blue|#106ffc:Blue|#1043f4:Deep Blue|#211cef:Indigo|#521cef:Blue Violet|#881def:Violet|#b723ea:Purple|#d51bc0:Magenta|#eb0e99:Pink|#f60660:Rose
+summary=For Pick From: My own. With none ticked, Vivid counts.
+show-if=static_from=own
+
+[setting.43]
 key=show
 type=button
 title=Status
@@ -330,13 +375,13 @@ summary=What the light follows right now.
 button=Show
 run=bin/status.sh
 
-[setting.38]
+[setting.44]
 key=advanced
 type=page
 title=Advanced
 summary=Light change limit, fine tuning and diagnostics.
 
-[setting.39]
+[setting.45]
 key=changes
 type=choice
 title=Light Change Limit
@@ -345,7 +390,7 @@ default=default
 choices=safe:Safe, 75 an hour|default:Default, 150 an hour|generous:Generous, 300 an hour|always:Always, up to 2 a second
 summary=The car may store every change in memory that wears out. Not confirmed, but the damage would be permanent. A flash is 4 changes, so with Flash on Change, Safe can run out quickly.
 
-[setting.40]
+[setting.46]
 key=speed_offset
 type=choice
 title=Speed Limit Offset Set in the Car
@@ -355,7 +400,7 @@ default=auto
 summary=The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.
 show-if=mode=speed
 
-[setting.41]
+[setting.47]
 key=speed_response
 type=slider
 title=Response Time
@@ -368,7 +413,7 @@ default=1
 summary=Before every color change but the one for over the limit, which has the Grace Period.
 show-if=mode=speed
 
-[setting.42]
+[setting.48]
 key=report
 type=button
 title=Save Diagnostic Data

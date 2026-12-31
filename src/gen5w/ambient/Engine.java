@@ -16,6 +16,10 @@ final class Engine {
     private SpeedMode speed = new SpeedMode();
     private final EfficiencyMode eff = new EfficiencyMode();
     private final Flash flash = new Flash();
+    private ColorMode color = new ColorMode(System.nanoTime());
+    private int used = -1, hour = -1;
+    private long hourAt;
+    private String saved = "";
     private boolean ours, fresh, touched;
     private int shown = -1, bright = -1, dim = -1;             // what the light has as far as known, -1 not known
     private int ownBright = -1, ownDim = -1;
@@ -32,10 +36,12 @@ final class Engine {
 
     void settings(Settings n) {
         if (n.text.equals(s.text) && !mode.isEmpty()) return;
+        boolean began = mode.isEmpty();
         s = n;
         if (!n.mode().equals(mode)) {
             mode = n.mode();
             speed = new SpeedMode();
+            color = new ColorMode(System.nanoTime());
             limit = 0;
             car.log("mode: " + mode);
         }
@@ -43,6 +49,7 @@ final class Engine {
         pageAt = 0;
         flash.forget();
         speed.read(n);
+        color.read(n, began);
         eff.read(n);
         budget.read(n);
         fresh = true;       // the owner is choosing: shown at once
@@ -50,23 +57,26 @@ final class Engine {
 
     String status() { return status + (light.isEmpty() ? "" : " " + light) + " Light changes since start: " + budget.used + "."; }
 
-    boolean quick() { return mode.equals("speed"); }
+    boolean quick() { return mode.equals("speed") || flash.on(); }
 
     void tick(long now) throws Exception {
         boolean efficiency = mode.equals("efficiency"), driving = mode.equals("speed");
         int ready = car.ready();
         if (wasReady == 0 && ready == 1) {      // switched on again
             eff.newDrive();
+            color.start();
             if (ours && checkAt < 0) checkAt = now;     // is it still our color
         }
         if (ready >= 0) wasReady = ready;
         if (ready != 0 && now - energyAt >= 1000) {      // in every mode, so that it is there when Efficiency is chosen
             energyAt = now;
-            eff.add(car.odometerKm(), car.energy());
+            int[] e = car.energy();
+            used = e == null ? -1 : e[2] + e[3];
+            eff.add(car.odometerKm(), e);
         }
         if (efficiency) levels(now);
         page(now);
-        if (flash.on() && !driving) endFlash();
+        if (flash.on() && !driving && !mode.equals("static")) endFlash();
         if (!mode.equals("static") && !driving && !efficiency) {
             status = "Off. The car's own light.";
             light = "";
@@ -78,8 +88,7 @@ final class Engine {
 
         int want, needs = 1;
         if (mode.equals("static")) {
-            want = s.color("static_color", BLUE);
-            status = "Static.";
+            want = colorNow(now, ready);
         } else if (driving) {
             int z = speedZone(now, ready), within = s.color("speed_color_within", WHITE);
             want = z == SpeedMode.LOW ? s.color("speed_color_low", BLUE) : z == SpeedMode.OVER ? s.color("speed_color_over", RED)
@@ -89,8 +98,8 @@ final class Engine {
 
         if (flash.on()) flash(now);
         else brightness(now);
-        int rgb = Wheel.RGB[want];
-        boolean room = fresh || mode.equals("static") || budget.has(now, needs);
+        int rgb = want < 0 ? shown : Wheel.RGB[want];
+        boolean room = fresh || budget.has(now, needs);
         if (rgb != shown && !room) status += " Waiting: too many light changes this hour.";
         if (flash.on() && !flash.hidden(now) && !fresh) return;
         if (rgb != shown && room) {
@@ -131,6 +140,24 @@ final class Engine {
             touched = false;
             keep();
         }
+    }
+
+    // ---- one color, or random ones ----
+    private int colorNow(long now, int ready) throws Exception {
+        String k = s.get("static_kind", "one");
+        int c = color.update(now, car.clock(), ready, used);
+        status = k.equals("start") ? "A random color for this start." : k.equals("day") ? "The color of the day."
+                : k.equals("timer") ? "A random color, every so often." : "One color.";
+        if (c < 0) status += " Waiting for the car or its clock.";
+        java.util.Calendar w = java.util.Calendar.getInstance();
+        w.setTimeInMillis(car.clock());
+        int h = w.get(java.util.Calendar.HOUR_OF_DAY);
+        // only when the clock went on to it: not when it was set, nor on starting
+        if (s.on("static_hour", false) && ready == 1 && hour >= 0 && h != hour && now - hourAt < 5000 && w.get(java.util.Calendar.MINUTE) == 0 && !flash.on())
+            beginFlash(now);
+        hour = h;
+        hourAt = now;
+        return c;
     }
 
     // ---- the flash ----
@@ -185,7 +212,7 @@ final class Engine {
             ownBright = Integer.parseInt(k[2]);
             ownDim = Integer.parseInt(k[3]);
             touched = k[4].equals("1");
-            if (!touched && l != null && l[2] == 1 && ownBright > 1 && !s.get("speed_flash", "off").equals("off")) {
+            if (!touched && l != null && l[2] == 1 && ownBright > 1 && (!s.get("speed_flash", "off").equals("off") || s.on("static_hour", false))) {
                 car.brightness(ownBright);      // switched off in the middle of a flash
                 budget.use(now);
                 l[2] = ownBright;
@@ -202,6 +229,12 @@ final class Engine {
         if (l == null || l[1] == 2) { car.driveModeColor(false); budget.use(now); }
         ours = true;
         tries = 0;
+        color.from(now);
+        if (mode.equals("static")) {        // after an update the light is the owner's again: then what was noted for this start
+            int was = shown < 0 ? -1 : Wheel.find(shown);
+            color.begin(was);
+            if (color.color() < 0 && color.onStart()) color.begin(s.color("start_text", -1));
+        }
         if (mode.equals("efficiency") && shown >= 0) {
             int[] c = colors();
             for (int i = 0; i < c.length; i++) if (Wheel.RGB[c[i]] == shown) { eff.begin(i); break; }
@@ -299,6 +332,10 @@ final class Engine {
     private void page(long now) {
         if (now < pageAt) return;
         pageAt = now + PAGE_MS;
+        if (mode.equals("static") && color.onStart() && color.color() >= 0) {
+            String c = String.format("#%06x", Wheel.RGB[color.color()]);
+            if (!c.equals(saved) && car.page("start_text", c)) saved = c;
+        }
         String view = "", text = "", key = null;
         boolean km = kilometers();
         if (mode.equals("efficiency")) {

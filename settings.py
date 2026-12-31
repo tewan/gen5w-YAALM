@@ -29,10 +29,21 @@ def slider(title, key, lo, hi, default, unit, show, summary=None, step=1):
 
 
 ON, S, E, MPH = "mode!=off", "mode=speed", "mode=efficiency", "mph or km/h"
-add("choice", "Mode", "mode", choices="off:Off|static:Static|speed:Speed Limit|efficiency:Efficiency", default="off",
+add("choice", "Mode", "mode", choices="off:Off|static:Color|speed:Speed Limit|efficiency:Efficiency", default="off",
     summary="Off gives the car its own light back.")
 add("choice", "Units", "units", ON, choices="car:Same as the car|mi:Miles|km:Metric", default="car")
-color("Color", "static_color", "#10a3fc", "mode=static")
+C = "mode=static"
+add("choice", "Color", "static_kind", C, choices="one:One color|start:Random on start|day:Color of the day|timer:Random on a timer", default="one",
+    summary="Random on start is a new one each time the car is switched on. The color of the day stays for every drive of it.")
+color("Pick a Color", "static_color", "#10a3fc", "static_kind=one")
+add("choice", "New Color Every", "static_every", "static_kind=timer", default=15,
+    choices="1:1 minute|5:5 minutes|10:10 minutes|15:15 minutes|30:30 minutes|60:1 hour|120:2 hours")
+add("choice", "Pick From", "static_from", "static_kind!=one", default="vivid",
+    choices="vivid:Vivid, all but the whites|all:All 27|reds:Reds: Red Orange, Red, Rose, Pink, Magenta"
+            "|greens:Greens: Lime, Light Green, Green, Spring Green, Aqua Green|blues:Blues: Cyan, Sky Blue, Light Blue, Blue, Deep Blue, Indigo"
+            "|primaries:Primaries: Red, Green, Deep Blue|whites:Whites: Warm White, White, Mint White|own:My own, set them below")
+add("checkbox", "Flash on the Hour", "static_hour", C, default=0, summary="Twice, by the clock of the head unit. Uses 4 light changes.")
+add("hidden", key="start_text")
 
 add("heading", "Colors", show=S)
 color("Below Range", "speed_color_low", "#10a3fc", S)
@@ -76,6 +87,7 @@ slider("Brightness", "bright", 1, 10, 7, None, "bright_set=1")
 add("checkbox", "Dimmed in Dark", "bright_dim", "bright_set=1", default=1, summary="Lets the car dim the light when it is dark outside.")
 
 add("heading", "More")
+add("multi", "My Own Colors", "static_own", "static_from=own", choices=COLORS, summary="For Pick From: My own. With none ticked, Vivid counts.")
 add("button", "Status", "show", summary="What the light follows right now.", button="Show", run="bin/status.sh")
 add("page", "Advanced", "advanced", summary="Light change limit, fine tuning and diagnostics.")
 add("choice", "Light Change Limit", "changes", page="advanced", default="default",

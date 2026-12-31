@@ -2,7 +2,7 @@
 
 # gen5w-YAALM
 
-**0.6.1-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
+**0.7.0-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
 
 Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small service, set up on its page in NEMESIS Manager.
 
@@ -19,12 +19,22 @@ so far only on a PC.
 | Mode | The light |
 | --- | --- |
 | **Off** (as installed) | The car's own light, put back as it was |
-| **Static** | One color |
+| **Color** | One color, or one at random: at each start, for the day, or on a timer |
 | **Speed Limit** | Below, within or over a range around the posted limit |
 | **Efficiency** | 3, 5 or 7 steps between a low, a middle and a high color |
 
 **Brightness** can be set for all modes, 1 to 10, with *Dimmed in Dark* left to the car. Otherwise the car's own stays.
 **Units** are those the car shows, or miles or metric.
+
+### Color
+
+- **Random on start**: a new one each time the car is switched on. A restart of the head unit on the road doesn't change it.
+- **Color of the day**: worked out from the date, so it is the same for every drive of a day. Past midnight on the road, it changes
+  at the next start.
+- **Random on a timer**: every minute to every 2 hours.
+- *Pick From*: a preset, or *My own*, ticked under *My Own Colors* at the bottom. The same color never comes twice in a row, and
+  with more than 8 to pick from, neither does one that looks nearly the same.
+- *Flash on the Hour*: twice, by the clock of the head unit, and only while the car is on.
 
 ### Speed Limit
 
@@ -65,7 +75,7 @@ drive well over what would be a posted 5. If it gets it wrong, pick 0, 5 or 10.
 Every change is a write to the car's settings, and the car may keep those in memory that wears out. Nobody has confirmed it,
 or how many writes it lasts. So:
 
-- a color the light already has isn't sent again, also after a restart. Static is one write, once
+- a color the light already has isn't sent again, also after a restart. One color is one write, once
 - there is no fading by software, which would be many writes. The light is reported to fade by itself with each change
 - there is a limit, whatever happens: *Light Change Limit* on the *Advanced* page. Safe is 40 changes to hand and 75 an hour, Default
   75 and 150, Generous 150 and 300, and Always up to 2 a second, which is as good as none. Changes you make in the settings always show at once
@@ -78,14 +88,14 @@ It was called gen5w-Simple-Ambient up to 0.2.0. NEMESIS takes this for another p
 are not carried over.
 
 1. Uninstall any other lighting package first (Ambient+, Light Vibes, Light Studio, Synesthesia). NEMESIS 1.18.0 or later is needed.
-2. Unzip `gen5w-yaalm-0.6.1-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
+2. Unzip `gen5w-yaalm-0.7.0-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
 3. Parked, plug it in and confirm. Then open **gen5w-YAALM** in NEMESIS Manager and pick a mode.
 
 **Remove:** uninstall it in NEMESIS. The car's own light comes back.
 
 ## First test in the car
 
-1. *Static*, a color far from your own. **Status** should say `The light confirms its color` after 5 seconds.
+1. *Color*, one color far from your own. **Status** should say `The light confirms its color` after 5 seconds.
 2. *Off*: your own color, and the drive mode color if you had it on.
 3. *Speed Limit*, parked for ten seconds: **Range** should end in the offset you set in the car. Then, on a drive with a
    passenger, **Status** should show the cluster's speed and the posted limit.

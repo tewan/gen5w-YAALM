@@ -14,6 +14,9 @@ interface Car {
     void brightness(int raw) throws Exception;
     void dimInDark(boolean on) throws Exception;
 
+    /** the head unit's clock */
+    long clock();
+
     /** km/h, -1 not known */
     double speed();
     /** the number the cluster tells for its sign, -1 for none. It has the offset set in the car added (Offset) */

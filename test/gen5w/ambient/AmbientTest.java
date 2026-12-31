@@ -35,6 +35,8 @@ public final class AmbientTest {
         public void keepOffset(String s) { learned = s; }
         public int offsetCode() { return code; }
         public boolean page(String... v) { if (!busy) for (int i = 0; i < v.length; i += 2) rows.put(v[i], v[i + 1]); return !busy; }
+        long wall = 1767182400000L + 86400000L * 370;      // early January 2027
+        public long clock() { return wall; }
         public double speed() { return mph < 0 ? -1 : mph * 1.609344; }
         public int sign() { return sign < 0 ? -1 : sign + offset; }
         public int miles() { return miles; }
@@ -56,7 +58,7 @@ public final class AmbientTest {
         Engine e = new Engine(car);
         long t = 100000;
         Drive(String s) { e.settings(new Settings(s)); }
-        void quarters(int n) throws Exception { for (int i = 0; i < n; i++) e.tick(t += 250); }
+        void quarters(int n) throws Exception { for (int i = 0; i < n; i++) { car.wall += 250; e.tick(t += 250); } }
         /** seconds at a speed, using so many mi/kWh */
         void go(int seconds, double mph, double eff) throws Exception {
             car.mph = mph;
@@ -65,6 +67,7 @@ public final class AmbientTest {
                 car.km += mi * 1.609344;
                 double w = mi / eff * 1000 / EfficiencyMode.LOSSES;
                 car.wh[0] += w * .5; car.wh[1] += w * .3; car.wh[2] += w * .15; car.wh[3] += w * .05;
+                car.wall += 1000;
                 e.tick(t += 1000);
             }
         }
@@ -247,7 +250,7 @@ public final class AmbientTest {
         d.restart(s); d.quarters(4);
         is("power gone in the dark: lit again", d.car.bright > 1, true);
         d.quarters(80); d.car.sign = 35; while (d.car.bright != 1) d.quarters(1);
-        d.e.settings(new Settings("mode=static\n")); d.quarters(1);
+        d.e.settings(new Settings("mode=efficiency\n")); d.quarters(1);
         is("another mode in the dark", d.car.bright > 1, true);
         d.e.settings(new Settings(s)); d.quarters(80); d.car.sign = 45; while (d.car.bright != 1) d.quarters(1);
         Engine.giveBack(d.car);
@@ -257,6 +260,83 @@ public final class AmbientTest {
         is("with the brightness set here", d.car.levels, "[1, 8, 1, 8]");
         d = new Drive(s); d.car.bright = 1; d.car.mph = 40; d.car.sign = 45; d.quarters(80); d.car.sign = 35; d.quarters(28);
         is("a light that is off stays off", d.car.levels, "[]");
+    }
+
+    static int at(Drive d) { return Wheel.find(d.car.shows); }
+
+    static boolean near(int a, int b) { int x = Math.abs(a - b); return Math.min(x, 64 - x) < ColorMode.APART || ColorMode.in(ColorMode.WHITES, a) && ColorMode.in(ColorMode.WHITES, b); }
+
+    /** off for a while, then on: the car's totals start again */
+    static void again(Drive d) throws Exception {
+        d.car.ready = 0; d.go(30, 0); java.util.Arrays.fill(d.car.wh, 0); d.car.ready = 1; d.go(30, 0);
+    }
+
+    static void colors() throws Exception {
+        String s = "mode=static\nstatic_kind=start\n";
+        Drive d = new Drive(s);
+        java.util.Set<Integer> seen = new java.util.HashSet<Integer>();
+        for (int i = 0; i < 300; i++) {
+            int before = at(d), w = d.car.sent.size();
+            again(d);
+            is("a new one at each start", d.car.sent.size() - w <= 1 + (i == 0 ? 1 : 0) && d.car.shows != OWNER, true);
+            if (i > 0) is("not nearly the same", near(before, at(d)), false);
+            is("vivid", ColorMode.in(ColorMode.ALL, at(d)) && !ColorMode.in(ColorMode.WHITES, at(d)), true);
+            seen.add(at(d));
+            if (i % 50 == 0) { int c = at(d), n = d.car.sent.size(); d.go(3600, 60); is("stays for the drive", at(d) + " " + d.car.sent.size(), c + " " + n);
+                d.restart(s); d.go(60, 60); is("also over a restart on the road", at(d) + " " + d.car.sent.size(), c + " " + n);
+                String note = "start_text=" + d.car.rows.get("start_text") + "\n"; Engine.giveBack(d.car); d.restart(s + note); d.go(60, 60);
+                is("and over an update", at(d), c); }
+        }
+        is("all 24 come", seen.size(), 24);
+        d.restart(s); java.util.Arrays.fill(d.car.wh, 0); int c0 = at(d); d.go(30, 0);
+        is("the head unit starts with the car: a new one", near(c0, at(d)), false);
+
+        String[] sets = { "reds", "greens", "blues", "primaries", "whites" };
+        int[][] of = { ColorMode.REDS, ColorMode.GREENS, ColorMode.BLUES, ColorMode.PRIMARIES, ColorMode.WHITES };
+        for (int k = 0; k < 5; k++) {
+            d = new Drive("mode=static\nstatic_kind=timer\nstatic_every=1\nstatic_from=" + sets[k] + "\n");
+            seen.clear();
+            for (int i = 0; i < 60; i++) { int b = at(d); d.go(60, 30); is(sets[k], ColorMode.in(of[k], at(d)) && b != at(d), true); seen.add(at(d)); }
+            is(sets[k] + ", all", seen.size(), of[k].length);
+            is(sets[k] + ", an hour of minutes", d.car.sent.size() <= 62, true);
+        }
+        d = new Drive("mode=static\nstatic_kind=timer\nstatic_every=30\nstatic_from=own\nstatic_own=#fe0145,#51e176\n");
+        d.go(6000, 30);
+        is("two of one's own, every 30 minutes", d.car.sent.size(), 4);
+        d = new Drive("mode=static\nstatic_kind=timer\nstatic_every=1\nstatic_from=own\nstatic_own=#fe0145\n");
+        d.go(600, 30);
+        is("one of one's own", hex(d.car.shows) + d.car.sent.size(), hex(RED) + 1);
+        is("none ticked", ColorMode.colors(new Settings("static_from=own\nstatic_own=\n")).length, 24);
+
+        s = "mode=static\nstatic_kind=day\nstatic_from=all\n";
+        d = new Drive(s); d.car.wall = 86400000L * 20820 + 18 * 3600000L; d.go(60, 30);
+        int day = at(d);
+        for (int i = 0; i < 4; i++) again(d);
+        d.restart(s); d.go(60, 30);
+        is("the day's, at every start", at(d), day);
+        Drive o = new Drive(s); o.car.wall = d.car.wall; o.go(60, 30);
+        is("in every car", at(o), day);
+        java.util.Calendar m = java.util.Calendar.getInstance(); m.setTimeInMillis(d.car.wall); m.add(java.util.Calendar.DATE, 1);
+        m.set(java.util.Calendar.HOUR_OF_DAY, 0); m.set(java.util.Calendar.MINUTE, 0); m.set(java.util.Calendar.SECOND, 0);
+        d.car.wall = m.getTimeInMillis() - 60000; d.go(600, 30);
+        is("past midnight on the road: stays", at(d), day);
+        again(d);
+        is("at the next start: another", near(at(d), day), false);
+        seen.clear();
+        for (int i = 0; i < 400; i++) { int b = at(d); d.car.wall += 86400000L; again(d); is("never like the day before", near(at(d), b), false); seen.add(at(d)); }
+        is("all 27 in a year", seen.size(), 27);
+        d = new Drive(s); d.car.wall = 1000; d.go(60, 30);
+        is("no clock yet: nothing", d.car.sent.size(), 0);
+        d.car.wall = 86400000L * 20820 + 18 * 3600000L; d.go(5, 30);
+        is("then the day's", at(d), day);
+
+        d = new Drive("mode=static\nstatic_hour=1\n");
+        d.go(5, 30); d.car.levels.clear();
+        d.car.wall = m.getTimeInMillis() + 3600000L * 9 - 10000;    // the clock is set: that is no hour that struck
+        d.quarters(8); is("the clock is set", d.car.levels, "[]");
+        d.quarters(80); is("the hour strikes", d.car.levels, "[1, 5, 1, 5]");
+        d.car.levels.clear(); d.go(3500, 30); is("once", d.car.levels, "[]");
+        d.car.ready = 0; d.go(120, 0); is("not with the car off", d.car.levels, "[]");
     }
 
     static void modes() throws Exception {
@@ -408,7 +488,7 @@ public final class AmbientTest {
     }
 
     public static void main(String[] a) throws Exception {
-        wheel(); speed(); flash(); brightness(); modes(); efficiency();
+        wheel(); speed(); flash(); brightness(); colors(); modes(); efficiency();
         System.out.println(checks + " checks passed");
     }
 }

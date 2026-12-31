@@ -205,6 +205,8 @@ final class RealCar implements Car {
     @Override public void dimInDark(boolean on) throws Exception { send(setConfig, 8, on ? 2 : 1); }
 
     // ---- readings ----
+    @Override public long clock() { return System.currentTimeMillis(); }
+
     @Override public double speed() {
         Number n = speed.read();
         double v = n == null ? -1 : n.doubleValue();
