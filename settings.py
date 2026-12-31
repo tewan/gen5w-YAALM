@@ -49,7 +49,7 @@ add("info", "Range", "speed_text", S, summary="Filled in a moment after a change
 add("choice", "Speed Limit Offset Set in the Car", "speed_offset", S, choices="auto:Automatic|0:0|5:5 over|10:10 over", default="auto",
     summary="The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.")
 add("choice", "Flash on Change", "speed_flash", S, choices="off:Off|lower:When Lower|always:Always", default="off",
-    summary="When the posted limit changes, the light goes off and on twice. Each time is 4 more light changes, and possibly more wear.")
+    summary="When the posted limit changes, the light goes off and on twice, in 4 seconds. Each time is 4 more light changes, and possibly more wear.")
 add("heading", "Delays", show=S)
 slider("Grace Period", "speed_grace", 0, 15, 5, "seconds", S, "How long you can be over before the color changes.")
 slider("Response Time", "speed_response", 1, 10, 1, "seconds", S, "For every other change.")
@@ -67,6 +67,8 @@ add("checkbox", "Use Kilowatch Average", "eff_kilowatch", E, default=0, summary=
 add("hidden", key="view")
 add("number", "Your Average Efficiency", "eff_average", "view=mi", min="1.0", max="8.0", step="0.1", unit="mi/kWh", default="3.8")
 add("number", "Your Average Efficiency", "eff_average_km", "view=km", min="7.0", max="60.0", step="0.1", unit="kWh/100 km", default="16.4")
+add("choice", "Follow", "eff_follow", E, choices="drive:This Drive|recharge:Since Recharge", default="drive",
+    summary="Since Recharge is the average the car keeps itself. This Drive starts when the car is switched on.")
 add("info", "Levels", "eff_text", E, summary="Filled in a moment after a change.")
 slider("Inefficient", "eff_worse", 5, 20, 10, "%", E, "This much worse than the average.")
 slider("Efficient", "eff_better", 5, 20, 10, "%", E, "This much better than the average.")

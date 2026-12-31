@@ -194,28 +194,40 @@ public final class AmbientTest {
     }
 
     static void flash() throws Exception {
+        Drive x = new Drive("mode=speed\nspeed_flash=always\nspeed_grace=2\n");      // a color change at the same time
+        x.car.mph = 60; x.car.sign = 60; x.quarters(80);
+        x.car.sign = 45;
+        int dark = 0, seen = 0;
+        for (int i = 0; i < 40; i++) {
+            int before = x.car.shows;
+            x.quarters(1);
+            if (x.car.bright == 1) dark++;
+            if (x.car.shows != before) { seen++; is("the color changes in the dark", x.car.bright, 1); }
+        }
+        is("changes, and quarters of a second in the dark", seen + " " + dark, "1 8");
+        is("over", hex(x.car.shows), hex(RED));
         for (String how : new String[] { "off", "lower", "always" }) {
             Drive d = new Drive("mode=speed\nspeed_flash=" + how + "\n");
             d.car.mph = 40; d.car.sign = 45;
             d.quarters(80);
             is(how + ": the first limit isn't a change", d.car.levels, "[]");
-            d.car.sign = 35; d.quarters(20);
+            d.car.sign = 35; d.quarters(28);
             String twice = "[1, 5, 1, 5]";
             is(how + ": lower", d.car.levels, how.equals("off") ? "[]" : twice);
             d.car.levels.clear();
-            d.car.sign = 45; d.quarters(20);
+            d.car.sign = 45; d.quarters(28);
             is(how + ": higher", d.car.levels, how.equals("always") ? twice : "[]");
             d.car.levels.clear();
-            d.car.sign = 0; d.quarters(80); d.car.sign = 45; d.quarters(20);
+            d.car.sign = 0; d.quarters(80); d.car.sign = 45; d.quarters(28);
             is(how + ": the same after a gap", d.car.levels, "[]");
-            d.car.sign = 25; d.quarters(2); d.car.sign = 45; d.quarters(20);
+            d.car.sign = 25; d.quarters(2); d.car.sign = 45; d.quarters(28);
             is(how + ": a misread half second", d.car.levels, "[]");
         }
         String s = "mode=speed\nspeed_flash=always\n";
         Drive d = new Drive(s);
         d.car.mph = 40; d.car.sign = 45; d.quarters(80);
         d.car.bright = 9;       // turned up in the car meanwhile
-        d.car.sign = 35; d.quarters(20);
+        d.car.sign = 35; d.quarters(28);
         is("back to what the owner has now", d.car.levels, "[1, 9, 1, 9]");
         d.car.sign = 45; while (d.car.bright != 1) d.quarters(1);
         d.restart(s); d.quarters(4);
@@ -227,9 +239,9 @@ public final class AmbientTest {
         Engine.giveBack(d.car);
         is("uninstalled in the dark", d.car.bright > 1, true);
         d = new Drive(s + "bright_set=1\nbright=7\n");
-        d.car.mph = 40; d.car.sign = 45; d.quarters(80); d.car.levels.clear(); d.car.sign = 35; d.quarters(20);
+        d.car.mph = 40; d.car.sign = 45; d.quarters(80); d.car.levels.clear(); d.car.sign = 35; d.quarters(28);
         is("with the brightness set here", d.car.levels, "[1, 8, 1, 8]");
-        d = new Drive(s); d.car.bright = 1; d.car.mph = 40; d.car.sign = 45; d.quarters(80); d.car.sign = 35; d.quarters(20);
+        d = new Drive(s); d.car.bright = 1; d.car.mph = 40; d.car.sign = 45; d.quarters(80); d.car.sign = 35; d.quarters(28);
         is("a light that is off stays off", d.car.levels, "[]");
     }
 
@@ -291,23 +303,31 @@ public final class AmbientTest {
         o.go(600, 60, 5.0);
         o.e.settings(new Settings(s)); o.go(2, 60, 5.0);
         is("chosen late, no cluster average: there at once", hex(o.car.shows), hex(Wheel.RGB[47]));
-        o.car.cluster = 3.2; o.e.settings(new Settings("mode=speed\n")); o.go(2, 60);
-        o.e.settings(new Settings(s)); o.go(2, 60, 5.0);
-        is("the cluster's counts, at once", hex(o.car.shows), hex(RED));
-        is("and is said", o.e.status().startsWith("3.2 mi/kWh on the cluster. Step 1 of 5."), true);
+        o.car.cluster = 2.9;        // the owner's numbers: idling since the recharge, a good drive now
+        o.go(60, 60, 5.0);
+        is("this drive", hex(o.car.shows) + o.e.status().startsWith("5.0 mi/kWh this drive. Step 5 of 5."), hex(Wheel.RGB[47]) + "true");
+        String re = s + "eff_follow=recharge\n";
+        o.e.settings(new Settings(re)); o.go(2, 60, 5.0);
+        is("since recharge, at once", hex(o.car.shows) + o.e.status().startsWith("2.9 mi/kWh since recharge. Step 1 of 5."), hex(RED) + "true");
         o.car.cluster = 3.8; o.go(60, 60); is("then slowly", hex(o.car.shows), hex(RED));
         o.go(300, 60); is("the average", hex(o.car.shows), hex(Wheel.RGB[30]));
-        o.car.cluster = Double.NaN; o = new Drive(s); o.go(5, 30); o.car.cluster = 4.5; o.go(2, 30);
+        o = new Drive(re); o.go(5, 30); o.car.cluster = 4.5; o.go(2, 30);
         is("the first number of a drive", hex(o.car.shows), hex(Wheel.RGB[47]));
+        o = new Drive("mode=off\n"); o.go(600, 60, 5.0);
+        is("counting while off sends nothing", o.car.writes, 0);
+        o.e.settings(new Settings(s)); o.go(2, 60, 5.0);
+        is("and is there when chosen", hex(o.car.shows), hex(Wheel.RGB[47]));
         int[] c = Wheel.blend(22, 30, 47, 5);
         Drive d = new Drive(s);
-        d.go(110, 60, 2.0);
-        is("before two miles: the middle", hex(d.car.shows), hex(Wheel.RGB[c[2]]));
-        d.go(20, 60, 2.0);
+        d.go(25, 60, 2.0);
+        is("before half a mile: the middle", hex(d.car.shows), hex(Wheel.RGB[c[2]]));
+        d.go(15, 60, 2.0);
         is("straight to it", hex(d.car.shows), hex(Wheel.RGB[c[0]]));
         is("the page", d.car.rows.get("eff_text"), "Inefficient at 3.4 or less, average 3.8, efficient at 4.2 or more mi/kWh");
         is("which rows", d.car.rows.get("view"), "mi");
+        d.car.ready = 0; d.go(5, 0); java.util.Arrays.fill(d.car.wh, 0); d.car.ready = 1;
         d.go(2400, 60, 5.0);
+        is("a new drive starts over", d.e.status().startsWith("5.0 mi/kWh this drive."), true);
         int w = d.car.writes;
         d.restart(s);
         java.util.Arrays.fill(d.car.wh, 0);

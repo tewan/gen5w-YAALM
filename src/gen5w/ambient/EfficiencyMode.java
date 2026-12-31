@@ -1,11 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gen5w.ambient;
 
-import java.util.ArrayDeque;
-
 /**
- * Which step between the low and the high color an efficiency stands for. And the efficiency of the last few miles, worked out
- * here for a car whose cluster doesn't tell its own.
+ * Which step between the low and the high color an efficiency stands for. And the efficiency of this drive, from the car's own
+ * totals of energy and its odometer.
  */
 final class EfficiencyMode {
     static final double KM_PER_MILE = 1.609344;
@@ -14,18 +12,17 @@ final class EfficiencyMode {
      * it makes the mi/kWh here about those of the car. Compared with your average it cancels out.
      */
     static final double LOSSES = 1.105;
-    /** before this much of a drive, the first hill says more than the driving */
-    static final double ENOUGH_KM = 2 * KM_PER_MILE;
+    /** before half a mile the odometer, in tenths of a km, is too coarse */
+    static final double ENOUGH_KM = 0.8;
     /** back towards the average, a reading has to be this much of a step past the edge */
     static final double HOLD = 0.15;
-    static final double WINDOW_KM = 5 * KM_PER_MILE;
     static final long GAP_MS = 120000;
 
     double low = 2.5, mid = 3.3, high = 4.2;    // mi/kWh
     int steps = 5;
 
-    private final ArrayDeque<double[]> way = new ArrayDeque<double[]>();    // {km, Wh since it began}, one each 0.1 km
-    private double km = Double.NaN, wh;
+    private double from, km, wh;        // since the drive began, or since this was started in the middle of it
+    private boolean stuck;
     private int[] was;
     private int step = -1;
     private boolean guess;      // the middle, for want of a reading
@@ -56,31 +53,24 @@ final class EfficiencyMode {
             if (Math.abs(x) > 3000) first = true;       // no car uses that between two readings
             d += x;
         }
-        // seen on an Ioniq 6: past 32,767 Wh a motor's total stands still. Then nothing is known
-        for (int i = 0; !first && i < 2; i++) if (e[i] >= 32700 && e[i] <= 32767 && e[i] == was[i]) first = true;
+        // seen on an Ioniq 6: past 32,767 Wh a motor's total stands still. Then nothing is known until the next drive
+        for (int i = 0; !first && i < 2; i++) if (e[i] >= 32700 && e[i] <= 32767 && e[i] == was[i] && odoKm > km) stuck = true;
         was = e.clone();
         if (first) {
-            way.clear();
+            from = odoKm;
             wh = 0;
+            stuck = false;
         } else wh += d;
-        if (first || odoKm > km) {
-            km = odoKm;
-            way.addLast(new double[] { km, wh });
-            double[] a = way.peekFirst();
-            while (way.size() > 2) {        // the first is the last one that is a whole window back
-                way.pollFirst();
-                if (km - way.peekFirst()[0] < WINDOW_KM - 1e-6) { way.addFirst(a); break; }
-                a = way.peekFirst();
-            }
-        }
+        km = odoKm;
     }
 
-    /** mi/kWh over the window, or NaN for not known yet */
+    /** the car was switched on: a new drive */
+    void newDrive() { was = null; km = from = 0; }
+
+    /** mi/kWh of this drive, or NaN for not known yet */
     double now() {
-        if (way.isEmpty()) return Double.NaN;
-        double far = km - way.peekFirst()[0], used = way.peekLast()[1] - way.peekFirst()[1];
-        if (far < ENOUGH_KM - 1e-6) return Double.NaN;
-        return used <= 0 ? 99 : Math.min(99, far / KM_PER_MILE / (used * LOSSES / 1000));
+        if (was == null || stuck || km - from < ENOUGH_KM - 1e-6) return Double.NaN;
+        return wh <= 0 ? 99 : Math.min(99, (km - from) / KM_PER_MILE / (wh * LOSSES / 1000));
     }
 
     /** the step the light shows already, as far as the lamp says: then the drive begins without a change */

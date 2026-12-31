@@ -4,9 +4,9 @@ version=1.2
 id=yaalm
 name=gen5w-YAALM
 type=service
-package-version=0.4.0
+package-version=0.5.0
 favicon=icon.png
-changelog="Efficiency from the cluster, upper limit from the car"
+changelog="Efficiency of this drive or since recharge, slower flash"
 short-desc="Yet Another Ambient Light Mod: static, speed limit, efficiency"
 detailed-desc="Three calm modes for the EV6's ambient light: one color, three colors by the posted speed limit, or 3 to 7 by your efficiency. Changes the light as rarely as it can. Alpha version, at your own risk."
 os="CVEV.*"
@@ -150,7 +150,7 @@ type=choice
 title=Flash on Change
 choices=off:Off|lower:When Lower|always:Always
 default=off
-summary=When the posted limit changes, the light goes off and on twice. Each time is 4 more light changes, and possibly more wear.
+summary=When the posted limit changes, the light goes off and on twice, in 4 seconds. Each time is 4 more light changes, and possibly more wear.
 show-if=mode=speed
 
 [setting.16]
@@ -269,13 +269,22 @@ default=16.4
 show-if=view=km
 
 [setting.30]
+key=eff_follow
+type=choice
+title=Follow
+choices=drive:This Drive|recharge:Since Recharge
+default=drive
+summary=Since Recharge is the average the car keeps itself. This Drive starts when the car is switched on.
+show-if=mode=efficiency
+
+[setting.31]
 key=eff_text
 type=info
 title=Levels
 summary=Filled in a moment after a change.
 show-if=mode=efficiency
 
-[setting.31]
+[setting.32]
 key=eff_worse
 type=slider
 title=Inefficient
@@ -287,7 +296,7 @@ unit=%
 default=10
 show-if=mode=efficiency
 
-[setting.32]
+[setting.33]
 key=eff_better
 type=slider
 title=Efficient
@@ -299,12 +308,12 @@ unit=%
 default=10
 show-if=mode=efficiency
 
-[setting.33]
+[setting.34]
 type=heading
 title=Brightness
 show-if=mode!=off
 
-[setting.34]
+[setting.35]
 key=bright_set
 type=checkbox
 title=Set Brightness
@@ -312,7 +321,7 @@ default=0
 summary=Off keeps the brightness set in the car.
 show-if=mode!=off
 
-[setting.35]
+[setting.36]
 key=bright
 type=slider
 title=Brightness
@@ -322,7 +331,7 @@ step=1
 default=7
 show-if=bright_set=1
 
-[setting.36]
+[setting.37]
 key=bright_dim
 type=checkbox
 title=Dimmed in Dark
@@ -330,11 +339,11 @@ default=1
 summary=Lets the car dim the light when it is dark outside.
 show-if=bright_set=1
 
-[setting.37]
+[setting.38]
 type=heading
 title=Help
 
-[setting.38]
+[setting.39]
 key=show
 type=button
 title=Status
@@ -342,7 +351,7 @@ summary=What the light follows right now.
 button=Show
 run=bin/status.sh
 
-[setting.39]
+[setting.40]
 key=report
 type=button
 title=Report

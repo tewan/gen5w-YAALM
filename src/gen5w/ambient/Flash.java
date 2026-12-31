@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gen5w.ambient;
 
-/** When the posted limit has changed, and the two flashes that say so: off, on, off, on, half a second each. */
+/** When the posted limit has changed, and the two flashes that say so: off, on, off, on, a second each: the light takes about half of one to fade. */
 final class Flash {
-    static final long PHASE_MS = 500;
+    static final long PHASE_MS = 1000;
     /** light changes in one flash */
     static final int CHANGES = 4;
 
@@ -28,6 +28,9 @@ final class Flash {
     void stop() { began = -1; }
 
     boolean on() { return began >= 0; }
+
+    /** true once the light has faded out: a new color goes out then, so that it isn't taken for the flash */
+    boolean hidden(long now) { return on() && (now - began) / PHASE_MS % 2 == 0 && (now - began) % PHASE_MS >= PHASE_MS / 2; }
 
     /** true while the light is to be off. After the last phase on() is false */
     boolean dark(long now) {

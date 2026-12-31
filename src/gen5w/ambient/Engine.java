@@ -53,6 +53,16 @@ final class Engine {
 
     void tick(long now) throws Exception {
         boolean efficiency = mode.equals("efficiency"), driving = mode.equals("speed");
+        int ready = car.ready();
+        if (wasReady == 0 && ready == 1) {      // switched on again
+            eff.newDrive();
+            if (ours && checkAt < 0) checkAt = now;     // is it still our color
+        }
+        if (ready >= 0) wasReady = ready;
+        if (ready != 0 && now - energyAt >= 1000) {      // in every mode, so that it is there when Efficiency is chosen
+            energyAt = now;
+            eff.add(car.odometerKm(), car.energy());
+        }
         if (efficiency) levels(now);
         page(now);
         if (flash.on() && !driving) endFlash();
@@ -64,13 +74,6 @@ final class Engine {
             return;
         }
         if (!ours && !take(now)) return;
-        int ready = car.ready();
-        if (wasReady == 0 && ready == 1 && checkAt < 0) checkAt = now;      // switched on again: is it still our color
-        wasReady = ready;
-        if (ready != 0 && now - energyAt >= 1000) {      // in every mode, so that it is there when Efficiency is chosen
-            energyAt = now;
-            eff.add(car.odometerKm(), car.energy());
-        }
 
         int want, needs = 1;
         if (mode.equals("static")) {
@@ -86,6 +89,7 @@ final class Engine {
         if (flash.on()) flash(now);
         else brightness(now);
         int rgb = Wheel.RGB[want];
+        if (flash.on() && !flash.hidden(now) && !fresh) return;
         if (rgb != shown && (fresh || mode.equals("static") || budget.has(now, needs))) {
             car.color(rgb);
             boolean first = shown == -1 || budget.used < 4;
@@ -280,11 +284,10 @@ final class Engine {
     }
 
     private int efficiencyColor(long now, int ready) {
-        double v = ready == 0 ? Double.NaN : car.clusterAverage();
-        boolean cluster = !Double.isNaN(v);
-        if (!cluster && ready != 0) v = eff.now();
+        boolean recharge = s.get("eff_follow", "drive").equals("recharge");
+        double v = ready == 0 ? Double.NaN : recharge ? car.clusterAverage() : eff.now();
         int i = eff.update(now, v);
-        status = (Double.isNaN(v) ? "The cluster shows no average, and not enough was driven yet." : v >= 99 ? "Using no energy." : Levels.n(levels.metric ? Levels.other(v) : v) + " " + levels.unit() + (cluster ? " on the cluster." : " over the last 5 miles, as the cluster shows none."))
+        status = (Double.isNaN(v) ? recharge ? "The car gives no average." : "Less than half a mile driven yet." : v >= 99 ? "Using no energy." : Levels.n(levels.metric ? Levels.other(v) : v) + " " + levels.unit() + (recharge ? " since recharge." : " this drive."))
                 + " Step " + (i + 1) + " of " + eff.steps + ".";
         return colors()[i];
     }
