@@ -6,7 +6,18 @@ interface Car {
     /** the light as it reports itself: {rgb, drive-mode color 1 off or 2 on, brightness 1 to 11, dimmed in the
         dark 1 off or 2 on}; null without an answer */
     int[] light();
-    void color(int rgb) throws Exception;
+    /** both lights of a car that has two. How many settings of the car it changed */
+    int color(int rgb) throws Exception;
+    /** what the car is, as in Paint */
+    String product();
+    /**
+     * The lower light of a car that has one (Ioniq 6): {1 one color for both or 2 two, brightness by speed 1 off or 2 on, red, green,
+     * blue}. Null for a car without it, or before it says so.
+     */
+    int[] lower();
+    /** one color for both, and no brightness by speed; now is what lower() said. How many settings it changed */
+    int takeLower(int[] now) throws Exception;
+    void giveLowerBack(int[] own) throws Exception;
     /** the car's "ambient color follows the drive mode", which hides every other color */
     void driveModeColor(boolean on) throws Exception;
 

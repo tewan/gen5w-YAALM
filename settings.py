@@ -98,6 +98,8 @@ add("choice", "Speed Limit Offset Set in the Car", "speed_offset", S, page="adva
     summary="The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.")
 add("slider", "Response Time", "speed_response", S, page="advanced", min=1, max=10, step=1, unit="seconds", default=1,
     summary="Before every color change but the one for over the limit, which has the Grace Period.")
+add("choice", "Car Brand", "brand", page="advanced", choices="auto:Automatic|kia:Kia|hyundai:Hyundai", default="auto",
+    summary="Kia and Hyundai lights take different colors. Pick one if the color does not change.")
 add("button", "Save Diagnostic Data", "report", page="advanced", summary="Writes the settings and the car's readings to this package's log.", button="Write to Log", run="bin/report.sh")
 
 p = Path(__file__).parent / "pkg/NEMESIS.data"

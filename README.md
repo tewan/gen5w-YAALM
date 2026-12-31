@@ -2,13 +2,13 @@
 
 # gen5w-YAALM
 
-**0.8.0-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
+**0.9.0, a test version for Hyundais**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6, and now to be tried on Hyundais
 
 Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small
 service, set up on its page in NEMESIS Manager.
 
-**Status: alpha.** It works in the one car it has been driven in, a 2022 US EV6: the colors, brightness, posted limit and
-efficiency. Other EV6s, other regions and metric units have only been tested with simulated drives on a PC.
+**Status: test version.** 0.8.0 works in the one car it has been driven in, a 2022 US EV6. The Hyundai colors and the lower light
+of the Ioniq 6 are new here and **have not been tried in any car**, only with a pretend one on a PC. For an EV6, take the release.
 
 > [!WARNING]
 > **Use at your own risk.** This runs as root on your car's head unit. Install it and set it up only while parked, and never
@@ -25,15 +25,27 @@ This is for head units on the Android-based Gen5W software with NEMESIS, in cars
 | **Kia EV6**, other years and regions | Should work, not tried |
 | **Kia Niro EV** (2023) | May work: other light packages use the same colors for it. Not tried |
 | **Other Kias** | Not known |
-| **Hyundai Ioniq 5, Ioniq 6** and other Hyundais | **Not yet.** Their light takes 64 other colors and is reported to ignore a Kia's |
+| **Hyundai Ioniq 5** | To be tried, with this version |
+| **Hyundai Ioniq 6** | To be tried, with this version. Both lights show the same color |
+| **Other Hyundais** | Not known |
 | **Genesis** | Not known |
 
-- On anything but an EV6, NEMESIS marks this package as incompatible and asks before it installs it.
-- Cars with a separate lower light, such as the Ioniq 6, would need that added too.
+- The brand is found by the car's model code. If the color doesn't change, pick it under *Advanced*, *Car Brand*. What isn't known
+  as a Kia is taken for a Hyundai.
+- A Hyundai's light takes other colors than a Kia's: 64 of its own and 6 presets. Each color here is shown as the one closest to it.
+  Greens differ the most.
+- With two lights, a change of color is two changes for the *Light Change Limit*.
+- NEMESIS shows this package in yellow on a Niro EV, Ioniq 5 or Ioniq 6, as not tried there. On other cars it asks before it installs it.
 - *Efficiency* is for electric cars.
 - The Linux-based Gen5W_L doesn't run NEMESIS packages like this one. See [luce](https://github.com/LocalPaperAI/luce).
 
-Tried it on another car? Please open an issue with the car, its year and region, and what worked.
+Tried it on another car? Please open an issue with the car, its year and region, what worked, and the log after pressing **Save
+Diagnostic Data**. For a Hyundai, these help the most:
+
+1. *Color*, one color: does the light take White, Red, Green and Light Blue? Does **Status** say `The light confirms its color`?
+2. Ioniq 6: do the upper and the lower light both change?
+3. *Off*: are the car's own colors back, on both lights?
+4. *Speed Limit* and *Efficiency*: does **Status** show the same speed, limit and efficiency as the cluster?
 
 ## Modes
 
@@ -111,7 +123,7 @@ It was called gen5w-Simple-Ambient up to 0.2.0. NEMESIS takes this for another p
 are not carried over.
 
 1. Uninstall any other lighting package first (Ambient+, Light Vibes, Light Studio, Synesthesia). NEMESIS 1.18.0 or later is needed.
-2. Unzip `gen5w-yaalm-0.8.0-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
+2. Unzip `gen5w-yaalm-0.9.0-hyundai-test.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
 3. Parked, plug it in and confirm. Then open **gen5w-YAALM** in NEMESIS Manager and pick a mode.
 
 **Remove:** uninstall it in NEMESIS. The car's own light comes back.
@@ -139,7 +151,8 @@ GPL-3.0-or-later ([LICENSE](LICENSE)).
 - [Ambient+](https://github.com/b1asa/ambient-plus) (GPL-3.0-or-later): how the posted limit is read (`SpeedSign.java` is
   from there, shortened), the speed, and the limit on light changes as an idea.
 - [Gen5W Light Studio](https://github.com/DeFlight/gen5w-light-studio) (MIT) and
-  [Light Vibes](https://github.com/dibble9012/light-vibes): the calls to the light and the Kia color wheel.
+  [Light Vibes](https://github.com/dibble9012/light-vibes): the calls to the light, the lower light, and the colors of Kias and
+  Hyundais.
 - [Kilowatch](https://github.com/zpoon/gen5w-kilowatch) (AGPL-3.0): what the car's energy readings mean. None of its code is used.
 - [ccNC](https://github.com/JacobPantuso/ccnc-gen5w) (MIT): the name of the car's offset setting.
 - [luce](https://github.com/LocalPaperAI/luce): the finding that the light fades by itself.

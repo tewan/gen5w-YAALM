@@ -6,7 +6,7 @@ import zipfile
 from pathlib import Path
 
 pkg, jar, result = map(Path, sys.argv[1:4])
-STAGE = "-alpha"        # NEMESIS takes only numbers in package-version; empty for a stable release
+STAGE = "-hyundai-test"        # NEMESIS takes only numbers in package-version; empty for a stable release
 files = {str(p.relative_to(pkg)): p.read_bytes() for p in sorted(pkg.rglob("*")) if p.is_file()}
 files["bin/ambient.jar"] = jar.read_bytes()
 files["LICENSE"] = (Path(__file__).parent / "LICENSE").read_bytes()

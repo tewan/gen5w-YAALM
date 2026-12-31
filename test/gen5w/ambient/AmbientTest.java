@@ -28,7 +28,22 @@ public final class AmbientTest {
         List<Integer> sent = new ArrayList<Integer>();
         int writes;
         public int[] light() { return answers ? new int[] { shows, drive, bright, dim } : null; }
-        public void color(int rgb) { sent.add(rgb); writes++; if (!deaf) shows = rgb; }
+        String product = "CVEV.USA.0000.V015.012.260507";
+        int[] low;              // the lower light's settings; null: none
+        int lowerCalls, lowerFrom;
+        boolean two;
+        public int color(int rgb) {
+            sent.add(rgb); writes++; if (!deaf) shows = rgb;
+            if (!two) return 1;
+            writes++; lowerCalls++;
+            int m = (rgb >> 24) << 8;
+            low[2] = (rgb >> 16 & 255) + m; low[3] = (rgb >> 8 & 255) + m; low[4] = (rgb & 255) + m;
+            return 2;
+        }
+        public String product() { return product; }
+        public int[] lower() { return low == null || lowerFrom-- > 0 ? null : low.clone(); }
+        public int takeLower(int[] now) { int n = 0; if (now[1] == 2) { low[1] = 1; n++; } if (now[0] != 1) { low[0] = 1; n++; } two = true; writes += n; lowerCalls++; return n; }
+        public void giveLowerBack(int[] own) { two = false; low = own.clone(); lowerCalls++; }
         public void driveModeColor(boolean on) { drive = on ? 2 : 1; writes++; }
         List<Integer> levels = new ArrayList<Integer>();
         public void brightness(int raw) { bright = raw; levels.add(raw); writes++; }
@@ -357,6 +372,54 @@ public final class AmbientTest {
         d.car.ready = 0; d.go(120, 0); is("not with the car off", d.car.levels, "[]");
     }
 
+    static boolean hyundai(int c) { for (int x : Paint.HYUNDAI) if (x == c) return true; return false; }
+
+    static void brands() throws Exception {
+        is("EV6", new Paint("auto", "CVEV.USA.0000.V015.012.260507").kia, true);
+        is("Niro EV", new Paint("auto", "SG2EV.CAN.S5W_M.V015").kia, true);
+        for (String p : new String[] { "CEEV.USA.0000.V015.012.260507", "NEEV.USA.X", "NEEV23SE.USA.X", "", null }) is("no Kia " + p, new Paint("auto", p).kia, false);
+        is("by hand", new Paint("kia", "NEEV.USA.X").kia + " " + new Paint("hyundai", "CVEV.USA.X").kia, "true false");
+        Paint h = new Paint("hyundai", ""), k = new Paint("kia", "");
+        for (int i = 0; i < 64; i++) is("a Kia's as they are", k.rgb(i), Wheel.RGB[i]);
+        java.util.Set<Integer> looks = new java.util.HashSet<Integer>();
+        for (int i : ColorMode.ALL) { looks.add(h.rgb(i)); is("found again", h.find(h.rgb(i)), i); is("without the mark", h.find(h.rgb(i) & 0xffffff), i); }
+        is("27 different ones", looks.size(), 27);
+        for (int steps = 3; steps <= 7; steps += 2) {
+            looks.clear();
+            for (int i : Wheel.blend(22, 30, 47, steps)) looks.add(h.rgb(i));
+            is("steps all different", looks.size(), steps);
+        }
+
+        String[] all = { "mode=static\nstatic_kind=timer\nstatic_every=1\nstatic_from=all\n", "mode=speed\nspeed_grace=0\nspeed_flash=always\nspeed_none_same=0\n", "mode=efficiency\neff_steps=7\neff_average=3.8\n" };
+        for (String s : all) for (int car = 0; car < 3; car++) {
+            Drive d = new Drive("mode=off\n");
+            if (car > 0) d.car.product = car == 1 ? "NEEV.USA.X" : "CEEV.USA.X";
+            int[] owners = { 2, 2, 301, 302, 303 };
+            if (car == 2) { d.car.low = owners.clone(); d.car.lowerFrom = 2; }     // it says so half a minute late
+            d.car.shows = 0x1b7e4fc; d.car.drive = 2;
+            d.e = new Engine(d.car); d.e.settings(new Settings(s));
+            for (int i = 0; i < 40; i++) { d.car.sign = 25 + i % 4 * 10; d.go(60, 20 + i % 50, 2 + i % 7 * .6); }
+            for (int c : d.car.sent) is("only its own colors", car == 0 ? Wheel.find(c) >= 0 : hyundai(c), true);
+            if (car < 2) is("one light: the lower one's settings aren't touched", d.car.lowerCalls, 0);
+            else {
+                int c = d.car.shows, m = (c >> 24) << 8;
+                is("both the same", d.car.low[0] + " " + d.car.low[1] + " " + d.car.low[2] + " " + d.car.low[3] + " " + d.car.low[4],
+                        "1 1 " + ((c >> 16 & 255) + m) + " " + ((c >> 8 & 255) + m) + " " + ((c & 255) + m));
+                is("kept", d.car.kept.split(" ").length, 10);
+                if (s.startsWith("mode=eff")) { int w = d.car.writes; d.car.two = false; d.restart(s); d.car.mph = 0; d.e.tick(d.t += 1000); is("a restart sends nothing", d.car.writes, w); }
+            }
+            is("counted", d.car.writes - d.e.budget.used < 3 || d.e.budget.used < 3, true);
+            d.e.settings(new Settings("mode=off\n")); d.go(2, 0);
+            is("off: the owner's preset, with its mark", hex(d.car.shows) + d.car.drive, hex(0x1b7e4fc) + "2");
+            if (car == 2) is("off: the lower light's", java.util.Arrays.toString(d.car.low), java.util.Arrays.toString(owners));
+            if (car == 2) { d.e.settings(new Settings(s)); d.go(60, 0); Engine.giveBack(d.car); is("uninstalled", java.util.Arrays.toString(d.car.low), java.util.Arrays.toString(owners)); }
+        }
+        Drive d = new Drive("mode=static\n"); d.car.product = "CEEV.USA.X"; d.car.low = new int[] { 1, 1, 485, 498, 506 }; d.e = new Engine(d.car); d.e.settings(new Settings("mode=static\nstatic_color=#ffffff\n"));
+        d.go(7200, 30);
+        is("one color, two lights: written once", d.car.sent.size(), 1);
+        is("white is the car's own preset", hex(d.car.shows), "1e5f2fa");
+    }
+
     static void modes() throws Exception {
         Drive d = new Drive("mode=off\n");
         d.go(600, 60);
@@ -526,7 +589,7 @@ public final class AmbientTest {
     }
 
     public static void main(String[] a) throws Exception {
-        wheel(); speed(); flash(); brightness(); colors(); modes(); efficiency();
+        wheel(); speed(); flash(); brightness(); colors(); brands(); modes(); efficiency();
         System.out.println(checks + " checks passed");
     }
 }

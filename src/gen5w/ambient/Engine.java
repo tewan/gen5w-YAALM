@@ -29,6 +29,11 @@ final class Engine {
     private long energyAt, tryAt, checkAt = -1, limitSeen, averageAt, pageAt;
     private double average = Double.NaN;        // Kilowatch's, mi/kWh
     private Levels levels;
+    private Paint paint = new Paint("auto", "");
+    private int[] ownLower;         // the owner's, once the car has said that it has one
+    private boolean lowerOurs;
+    private long lowerAt;
+    private int lowerTries;
     private String status = "Starting.", light = "", paged = "";
 
     Engine(Car car) {
@@ -54,6 +59,8 @@ final class Engine {
         color.read(n, began);
         eff.read(n);
         budget.read(n);
+        paint = new Paint(n.get("brand", "auto"), car.product());
+        color.paint(paint);
         fresh = true;       // the owner is choosing: shown at once
     }
 
@@ -100,10 +107,14 @@ final class Engine {
             status = "Off. The car's own light.";
             light = "";
             if (ours || car.kept() != null) giveBack(car);
-            ours = false;
+            ours = lowerOurs = false;
+            ownLower = null;
+            lowerTries = 0;
+            lowerAt = 0;
             return;
         }
         if (!ours && !take(now)) return;
+        if (!lowerOurs) lookForLower(now);
 
         int want, needs = 1;
         if (mode.equals("static")) {
@@ -117,14 +128,14 @@ final class Engine {
 
         if (flash.on()) flash(now);
         else brightness(now);
-        int rgb = want < 0 ? shown : Wheel.RGB[want];
-        boolean room = fresh || budget.has(now, needs);
-        if (rgb != shown && !room) status += " Waiting: too many light changes this hour.";
+        int rgb = want < 0 ? shown : paint.rgb(want);
+        boolean room = fresh || budget.has(now, lowerOurs ? 2 * needs : needs);
+        boolean other = rgb >= 0 && !Paint.same(rgb, shown);
+        if (other && !room) status += " Waiting: too many light changes this hour.";
         if (flash.on() && !flash.hidden(now) && !fresh) return;
-        if (rgb != shown && room) {
-            car.color(rgb);
+        if (other && room) {
             boolean first = shown == -1 || budget.used < 4;
-            budget.use(now);
+            for (int n = car.color(rgb); n > 0; n--) budget.use(now);
             shown = rgb;
             if (first) checkAt = now + 5000;
         } else if (checkAt >= 0 && now >= checkAt) check(now);
@@ -136,11 +147,10 @@ final class Engine {
         int[] l = car.light();
         if (l == null) { light = ""; return; }
         if (l[1] == 2) { car.driveModeColor(false); budget.use(now); }
-        light = l[0] == shown ? "The light confirms its color." : "The light reports another color.";
-        if (l[0] != shown) {
+        light = Paint.same(l[0], shown) ? "The light confirms its color." : "The light reports another color.";
+        if (!Paint.same(l[0], shown)) {
             car.log(String.format("the light reports %06x, not %06x: sent once more", l[0], shown));
-            car.color(shown);
-            budget.use(now);
+            for (int n = car.color(shown); n > 0; n--) budget.use(now);
         }
     }
 
@@ -206,7 +216,38 @@ final class Engine {
     // ---- the owner's own light: "color drive-mode brightness dimmed touched", "-" when it didn't say ----
     private String own;
 
-    private void keep() throws Exception { car.keep(own + " " + ownBright + " " + ownDim + " " + (touched ? 1 : 0)); }
+    /** and for a car with two lights, the five numbers of Car.lower */
+    private void keep() throws Exception {
+        StringBuilder b = new StringBuilder(own + " " + ownBright + " " + ownDim + " " + (touched ? 1 : 0));
+        if (ownLower != null) for (int v : ownLower) b.append(' ').append(v);
+        car.keep(b.toString());
+    }
+
+    private static int[] lowerOf(String[] kept) {
+        if (kept.length != 10) return null;
+        int[] l = new int[5];
+        for (int i = 0; i < 5; i++) l[i] = Integer.parseInt(kept[5 + i]);
+        return l;
+    }
+
+    /** the car's settings can be up later than its light (Light Studio saw that on an Ioniq 6), so it is asked for 5 minutes */
+    private void lookForLower(long now) throws Exception {
+        if (lowerTries >= 20 || now < lowerAt) return;
+        lowerTries++;
+        lowerAt = now + 15000;
+        int[] l = car.lower();
+        if (l == null) return;
+        if (ownLower == null) {
+            ownLower = l;
+            keep();
+            car.log("this car has a lower light too: it shows the same color");
+        }
+        lowerOurs = true;
+        for (int n = car.takeLower(l); n > 0; n--) budget.use(now);
+        int c = shown < 0 ? -1 : shown & 0xffffff, mark = shown < 0 ? 0 : (shown >> 24) << 8;
+        // after a restart it may show our color already
+        if (c < 0 || l[2] != (c >> 16 & 255) + mark || l[3] != (c >> 8 & 255) + mark || l[4] != (c & 255) + mark) shown = -1;
+    }
 
     /** keeps the owner's light, once. What the light shows already isn't sent again, so a restart changes nothing */
     private boolean take(long now) throws Exception {
@@ -218,7 +259,7 @@ final class Engine {
             return false;
         }
         String[] k = car.kept() == null ? null : car.kept().trim().split(" ");
-        if (k == null || k.length != 5) {
+        if (k == null || k.length != 5 && k.length != 10) {
             own = l == null ? "- 0" : l[0] + " " + l[1];
             ownBright = l == null ? -1 : l[2];
             ownDim = l == null ? -1 : l[3];
@@ -231,6 +272,7 @@ final class Engine {
             ownBright = Integer.parseInt(k[2]);
             ownDim = Integer.parseInt(k[3]);
             touched = k[4].equals("1");
+            ownLower = lowerOf(k);
             if (!touched && l != null && l[2] == 1 && ownBright > 1 && (!s.get("speed_flash", "off").equals("off") || s.on("static_hour", false))) {
                 car.brightness(ownBright);      // switched off in the middle of a flash
                 budget.use(now);
@@ -250,13 +292,13 @@ final class Engine {
         tries = 0;
         color.from(now);
         if (mode.equals("static")) {        // after an update the light is the owner's again: then what was noted for this start
-            int was = shown < 0 ? -1 : Wheel.find(shown);
+            int was = shown < 0 ? -1 : paint.find(shown);
             color.begin(was);
             if (color.color() < 0 && color.onStart()) color.begin(s.color("start_text", -1));
         }
         if (mode.equals("efficiency") && shown >= 0) {
             int[] c = colors();
-            for (int i = 0; i < c.length; i++) if (Wheel.RGB[c[i]] == shown) { eff.begin(i); break; }
+            for (int i = 0; i < c.length; i++) if (Paint.same(paint.rgb(c[i]), shown)) { eff.begin(i); break; }
         }
         return true;
     }
@@ -265,7 +307,7 @@ final class Engine {
         String k = car.kept();
         if (k == null) return;
         String[] f = k.trim().split(" ");
-        if (f.length == 5) {
+        if (f.length == 5 || f.length == 10) {
             if (f[4].equals("1")) {
                 if (Integer.parseInt(f[3]) > 0) car.dimInDark(f[3].equals("2"));
                 if (Integer.parseInt(f[2]) > 0) car.brightness(Integer.parseInt(f[2]));
@@ -276,9 +318,10 @@ final class Engine {
             if (!f[0].equals("-")) {
                 car.driveModeColor(false);
                 car.color(Integer.parseInt(f[0]));
+                if (lowerOf(f) != null) car.giveLowerBack(lowerOf(f));
                 if (f[1].equals("2")) car.driveModeColor(true);
                 car.log("the car's own light is back");
-            }
+            } else if (lowerOf(f) != null) car.giveLowerBack(lowerOf(f));
         }
         car.keep(null);
     }

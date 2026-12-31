@@ -24,8 +24,7 @@ import java.util.Date;
 
 /**
  * The car's own services on the head unit. Every call is looked up by name on the unit and its arguments checked, so other
- * software that numbers them differently can't make this send something else. Sent are only the ambient light's color and
- * its "follows the drive mode" switch.
+ * software that numbers them differently can't make this send something else. Sent are only the ambient light's settings.
  */
 final class RealCar implements Car {
     private static final String LIGHT = "com.hkmc.micom.system", LIGHT_IF = "com.hkmc.micom.ISystemService";
@@ -193,9 +192,83 @@ final class RealCar implements Car {
         return last;
     }
 
-    @Override public void color(int rgb) throws Exception {
+    @Override public int color(int rgb) throws Exception {
         byte top = (byte) (rgb >> 24);      // 0 for the wheel's colors; the car marks some presets of its own with 1
         send(setColor, new byte[] { top, (byte) (rgb >> 16) }, new byte[] { top, (byte) (rgb >> 8) }, new byte[] { top, (byte) rgb });
+        if (!two) return 1;
+        int mark = (rgb >> 24) << 8;        // the presets' values are 256 higher; the car, too, sends both lights theirs
+        usm(setLower, 2, (rgb >> 16 & 255) + mark, (rgb >> 8 & 255) + mark, (rgb & 255) + mark);
+        return 2;
+    }
+
+    @Override public String product() {
+        try {
+            return (String) Class.forName("android.os.SystemProperties").getMethod("get", String.class).invoke(null, "ro.build.product");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    // ---- the lower light: settings of the car, known from Light Studio and Ambient+ ----
+    private boolean two, asked;
+    private int setLower, setColors, setBySpeed, getMode, getColors, getBySpeed, getRed, getGreen, getBlue;
+    private String lowerSaid = "not asked";
+
+    private static int usm(int call, int... with) throws Exception {
+        Parcel d = Parcel.obtain(), r = Parcel.obtain();
+        try {
+            d.writeInterfaceToken(USM_IF);
+            for (int v : with) d.writeInt(v);
+            if (!service(USM).transact(call, d, r, 0)) throw new IOException("the car's settings didn't take call " + call);
+            r.readException();
+            return r.dataAvail() < 4 ? 0 : r.readInt();
+        } finally {
+            d.recycle();
+            r.recycle();
+        }
+    }
+
+    @Override public int[] lower() {
+        try {
+            if (!asked) {
+                Class<?> i = int.class;
+                setLower = number(USM_IF, "setDualLightALL", void.class, i, i, i, i);
+                setColors = number(USM_IF, "setDualLight_Color", void.class, i);
+                setBySpeed = number(USM_IF, "setDualLight_Speed", void.class, i);
+                getMode = number(USM_IF, "getDualLight_Mode", i);
+                getColors = number(USM_IF, "getDualLight_Color", i);
+                getBySpeed = number(USM_IF, "getDualLight_Speed", i);
+                getRed = number(USM_IF, "getDualLight_BottomRed", i);
+                getGreen = number(USM_IF, "getDualLight_BottomGreen", i);
+                getBlue = number(USM_IF, "getDualLight_BottomBlue", i);
+                asked = true;
+            }
+            int mode = usm(getMode), colors = usm(getColors);
+            lowerSaid = "mode " + mode + ", colors " + colors;
+            if (mode <= 0 && colors <= 0) return null;      // an EV6 says 0 and 0
+            int[] l = { colors, usm(getBySpeed), usm(getRed), usm(getGreen), usm(getBlue) };
+            lowerSaid += ", by speed " + l[1] + ", " + l[2] + " " + l[3] + " " + l[4];
+            return l;
+        } catch (Throwable t) {
+            lowerSaid = String.valueOf(t);
+            return null;
+        }
+    }
+
+    @Override public int takeLower(int[] now) throws Exception {
+        int n = 0;
+        if (now[1] == 2) { usm(setBySpeed, 1); n++; }
+        if (now[0] != 1) { usm(setColors, 1); n++; }
+        two = true;
+        return n;
+    }
+
+    @Override public void giveLowerBack(int[] o) throws Exception {
+        two = false;
+        if (!asked && lower() == null && !asked) throw new IOException("the lower light can't be told: " + lowerSaid);
+        if (o[2] > 0 || o[3] > 0 || o[4] > 0) usm(setLower, 2, o[2], o[3], o[4]);
+        if (o[0] > 0) usm(setColors, o[0]);
+        if (o[1] > 0) usm(setBySpeed, o[1]);
     }
 
     @Override public void driveModeColor(boolean on) throws Exception { send(setConfig, 9, on ? 2 : 1); }
@@ -285,7 +358,7 @@ final class RealCar implements Car {
         return "speed " + speed() + " km/h, sign " + sign() + ", offset code " + offsetCode() + offsetWrong + ", miles " + miles()
                 + ", ready " + ready() + ", odometer known " + (odometerKm() > 0) + ", energy " + java.util.Arrays.toString(e) + "\ncluster average " + hev.read("AVG_FCI") + " unit " + hev.read("AVG_FCU") + " digit " + hev.read("AVG_FCL_DIGIT")
                 + ", drive " + hev.read("AVG_FCL_DRIVE_INFO") + " digit " + hev.read("DRIVE_INFO_DIGIT") + " reset " + hev.read("AVG_FCL_DRIVE_INFO_RESET")
-                + ", battery " + hev.read("XEV_BATPWRSUM_KWH") + ", term " + hev.read("TERM_AVG_FCI") + "\nsign frame " + sign.frame();
+                + ", battery " + hev.read("XEV_BATPWRSUM_KWH") + ", term " + hev.read("TERM_AVG_FCI") + "\nproduct " + product() + ", lower light: " + lowerSaid + "\nsign frame " + sign.frame();
     }
 
     @Override public String kilowatchLog() { return read(new File(Kilowatch.LOG)); }

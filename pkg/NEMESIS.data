@@ -4,13 +4,13 @@ version=1.2
 id=yaalm
 name=gen5w-YAALM
 type=service
-package-version=0.8.0
+package-version=0.9.0
 favicon=icon.png
-changelog="Better efficiency of this drive, color timer by the clock"
+changelog="Test version: Hyundai colors, both lights of the Ioniq 6"
 short-desc="Yet Another Ambient Light Mod: color, speed limit, efficiency"
-detailed-desc="Three calm modes for the EV6's ambient light: one color, three colors by the posted speed limit, or 3 to 7 by your efficiency. Changes the light as rarely as it can. Alpha version, at your own risk."
+detailed-desc="Three calm modes for the ambient light: one color, three colors by the posted speed limit, or 3 to 7 by your efficiency. Changes the light as rarely as it can. Alpha version, at your own risk."
 os="CVEV.*"
-models="cvev_*"
+models="cvev_*,neev_*,neev23_*,neev23se_*,ceev_*,sg2ev_*"
 depends="usb-handler@>=1.18.0,!simple.ambient,!ambient.plus,!hmgapi.ambient-plus,!hmgapi.light-vibes,!hmgapi.synesthesia,!deflight.lightstudio,!hmgapi.gen5w-light-studio"
 preinstall=scripts/check.sh
 preuninstall=scripts/remove.sh
@@ -416,6 +416,15 @@ summary=Before every color change but the one for over the limit, which has the 
 show-if=mode=speed
 
 [setting.48]
+key=brand
+type=choice
+title=Car Brand
+page=advanced
+choices=auto:Automatic|kia:Kia|hyundai:Hyundai
+default=auto
+summary=Kia and Hyundai lights take different colors. Pick one if the color does not change.
+
+[setting.49]
 key=report
 type=button
 title=Save Diagnostic Data
