@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds dist/gen5w-simple-ambient-<version>.zip. On Ubuntu 24.04, once, as root:
+# Builds dist/gen5w-yaalm-<version>.zip. On Ubuntu 24.04, once, as root:
 #   apt-get install openjdk-21-jdk-headless dalvik-exchange libandroid-23-java python3
 set -e
 cd "$(dirname "$0")"

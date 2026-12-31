@@ -1,13 +1,13 @@
 <img src="pkg/icon.png" width="96" alt="">
 
-# gen5w-Simple-Ambient
+# gen5w-YAALM
 
-**0.2.0-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
+**0.3.0-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
 
-Three calm modes for the ambient light. No app and no patches: one small service, set up on its page in NEMESIS Manager.
+Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small service, set up on its page in NEMESIS Manager.
 
-**Status: early.** 0.1.0 changed the colors properly in one 2022 EV6. What is new in 0.2.0 (brightness, the offset of the
-posted limit, the simpler efficiency) has only been tested with simulated drives on a PC.
+**Status: early.** 0.1.0 changed the colors properly in one 2022 EV6. What is new since (brightness, the offset of the
+posted limit, the simpler efficiency, the flash) has only been tested with simulated drives on a PC.
 
 > [!WARNING]
 > **Use at your own risk.** This runs as root on your car's head unit. Install it and set it up only while parked, and never
@@ -34,6 +34,9 @@ posted limit, the simpler efficiency) has only been tested with simulated drives
   within range, until you have slowed down to the upper limit.
 - At a stop the color stays as it is. A sign that goes out counts for 5 more seconds.
 - *No Posted Limit* has a color of its own, or is the same as within range.
+- *Flash on Change*: when the posted limit changes, or only when it gets lower, the light goes off and on twice, in about two
+  seconds. The new limit has to last the response time first. Not at the first limit of a drive, nor when the same one comes back
+  after a gap. Off as installed.
 - Speeds are rounded to whole mph or km/h. This can differ from the cluster by one.
 
 **Speed Limit Offset Set in the Car.** With an offset in the car's Driver Assistance settings, the car passes on the posted
@@ -59,13 +62,17 @@ or how many writes it lasts. So:
 - a color the light already has isn't sent again, also after a restart. Static is one write, once
 - there is no fading by software, which would be many writes. The light is reported to fade by itself with each change
 - at most 60 changes at once and 120 an hour after that, whatever happens. Changes you make in the settings always show at once
+- a flash is 4 changes. Without room for them under that limit there is none
 - the state is kept in memory, not on the head unit's storage
 
 ## Install
 
+It was called gen5w-Simple-Ambient up to 0.2.0. NEMESIS takes this for another package: uninstall that one first. Its settings
+are not carried over.
+
 1. Uninstall any other lighting package first (Ambient+, Light Vibes, Light Studio, Synesthesia). NEMESIS 1.18.0 or later is needed.
-2. Unzip `gen5w-simple-ambient-0.2.0-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
-3. Parked, plug it in and confirm. Then open **gen5w-Simple-Ambient** in NEMESIS Manager and pick a mode.
+2. Unzip `gen5w-yaalm-0.3.0-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
+3. Parked, plug it in and confirm. Then open **gen5w-YAALM** in NEMESIS Manager and pick a mode.
 
 **Remove:** uninstall it in NEMESIS. The car's own light comes back.
 

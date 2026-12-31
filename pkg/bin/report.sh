@@ -4,10 +4,10 @@
 {
     echo "===== report"
     getprop ro.build.product
-    grep -v '^#' /data/nemesis/settings/simple.ambient
-    cat /dev/simple-ambient/status; echo
-    cat /dev/simple-ambient/raw; echo
+    grep -v '^#' /data/nemesis/settings/yaalm
+    cat /dev/yaalm/status; echo
+    cat /dev/yaalm/raw; echo
     ls -l /data/data/com.nemesis.kilowatch/files/drives.csv
     echo "====="
-} >> /data/nemesis/logs/simple.ambient/ambient.log 2>&1
+} >> /data/nemesis/logs/yaalm/ambient.log 2>&1
 echo "Written. See Logs, ambient."

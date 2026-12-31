@@ -26,9 +26,9 @@ def write(path, entries):
 
 version = re.search(rb"^package-version=(\S+)", files["NEMESIS.data"], re.M).group(1).decode()
 result.mkdir(parents=True, exist_ok=True)
-inner = result / "simple.ambient.zip"
+inner = result / "yaalm.zip"
 write(inner, files)
-out = result / ("gen5w-simple-ambient-%s%s.zip" % (version, STAGE))
-write(out, {"NEMESIS.data": b"[nemesis]\nversion=1.0\ntype=install\npath=packages/simple.ambient.zip\n",
-            "packages/simple.ambient.zip": inner.read_bytes()})
+out = result / ("gen5w-yaalm-%s%s.zip" % (version, STAGE))
+write(out, {"NEMESIS.data": b"[nemesis]\nversion=1.0\ntype=install\npath=packages/yaalm.zip\n",
+            "packages/yaalm.zip": inner.read_bytes()})
 print(out)

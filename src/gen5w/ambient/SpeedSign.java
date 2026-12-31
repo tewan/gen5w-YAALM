@@ -59,7 +59,7 @@ final class SpeedSign extends Binder {
             Parcel data = Parcel.obtain(), reply = Parcel.obtain();
             try {
                 data.writeInterfaceToken(SERVICE);
-                data.writeString("simple-ambient");
+                data.writeString("yaalm");
                 data.writeByte(CLUSTER);
                 data.writeStrongBinder(this);
                 if (!b.transact(register, data, reply, 0)) throw new IllegalStateException("not answered");

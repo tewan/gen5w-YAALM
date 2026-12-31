@@ -294,7 +294,7 @@ final class RealCar implements Car {
 
     @Override public boolean page(String... values) {
         try {
-            java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList("/system/xbin/nemesis", "setting", "set", "--quiet", "simple.ambient"));
+            java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList("/system/xbin/nemesis", "setting", "set", "--quiet", "yaalm"));
             c.addAll(java.util.Arrays.asList(values));
             Process p = new ProcessBuilder(c).redirectErrorStream(true).start();
             p.getOutputStream().close();

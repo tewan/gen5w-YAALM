@@ -10,8 +10,8 @@ import java.io.File;
  * The state goes to a folder in memory, not to storage; bin/status.sh shows it.
  */
 public final class Main {
-    private static final File DIR = new File("/data/nemesis/simple-ambient"), RUN = new File("/dev/simple-ambient");
-    private static final File SETTINGS = new File("/data/nemesis/settings/simple.ambient");
+    private static final File DIR = new File("/data/nemesis/yaalm"), RUN = new File("/dev/yaalm");
+    private static final File SETTINGS = new File("/data/nemesis/settings/yaalm");
 
     private Main() { }
 

@@ -46,6 +46,8 @@ slider("Upper Limit", "speed_over", 0, 40, 5, MPH, S, "More than this much above
 add("info", "Range", "speed_text", S, summary="Filled in a moment after a change.")
 add("choice", "Speed Limit Offset Set in the Car", "speed_offset", S, choices="auto:Automatic|0:0|5:5 over|10:10 over", default="auto",
     summary="The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.")
+add("choice", "Flash on Change", "speed_flash", S, choices="off:Off|lower:When Lower|always:Always", default="off",
+    summary="When the posted limit changes, the light goes off and on twice. Each time is 4 more light changes, and possibly more wear.")
 add("heading", "Delays", show=S)
 slider("Grace Period", "speed_grace", 0, 15, 5, "seconds", S, "How long you can be over before the color changes.")
 slider("Response Time", "speed_response", 1, 10, 1, "seconds", S, "For every other change.")

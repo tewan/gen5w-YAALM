@@ -15,6 +15,7 @@ final class Engine {
     private String mode = "";
     private SpeedMode speed = new SpeedMode();
     private EfficiencyMode eff = new EfficiencyMode();
+    private final Flash flash = new Flash();
     private boolean ours, fresh, touched;
     private int shown = -1, bright = -1, dim = -1;             // what the light has as far as known, -1 not known
     private int ownBright = -1, ownDim = -1;
@@ -41,6 +42,7 @@ final class Engine {
         }
         averageAt = 0;
         pageAt = 0;
+        flash.forget();
         speed.read(n);
         eff.read(n);
         fresh = true;       // the owner is choosing: shown at once
@@ -54,6 +56,7 @@ final class Engine {
         boolean efficiency = mode.equals("efficiency"), driving = mode.equals("speed");
         if (efficiency) levels(now);
         page(now);
+        if (flash.on() && !driving) endFlash();
         if (!mode.equals("static") && !driving && !efficiency) {
             status = "Off. The car's own light.";
             light = "";
@@ -77,7 +80,8 @@ final class Engine {
             if (z == SpeedMode.OVER) needs = 2;         // never over without the change back
         } else want = efficiencyColor(now, ready);
 
-        brightness(now);
+        if (flash.on()) flash(now);
+        else brightness(now);
         int rgb = Wheel.RGB[want];
         if (rgb != shown && (fresh || mode.equals("static") || budget.has(now, needs))) {
             car.color(rgb);
@@ -119,6 +123,30 @@ final class Engine {
         }
     }
 
+    // ---- the flash ----
+    private int lit;        // the brightness to come back to
+
+    private void beginFlash(long now) throws Exception {
+        if (!budget.has(now, Flash.CHANGES + 2)) return;
+        if (!s.on("bright_set", false)) {       // the owner may have changed it in the car since
+            int[] l = car.light();
+            if (l != null) bright = l[2];
+        }
+        if (bright <= 1) return;                // not known, or off as it is
+        lit = bright;
+        flash.start(now);
+    }
+
+    private void flash(long now) throws Exception {
+        int b = flash.dark(now) ? 1 : lit;
+        if (b != bright) { car.brightness(b); budget.use(now); bright = b; }
+    }
+
+    private void endFlash() throws Exception {
+        flash.stop();
+        if (bright != lit) { car.brightness(lit); bright = lit; }
+    }
+
     // ---- the owner's own light: "color drive-mode brightness dimmed touched", "-" when it didn't say ----
     private String own;
 
@@ -147,6 +175,11 @@ final class Engine {
             ownBright = Integer.parseInt(k[2]);
             ownDim = Integer.parseInt(k[3]);
             touched = k[4].equals("1");
+            if (!touched && l != null && l[2] == 1 && ownBright > 1 && !s.get("speed_flash", "off").equals("off")) {
+                car.brightness(ownBright);      // switched off in the middle of a flash
+                budget.use(now);
+                l[2] = ownBright;
+            }
             if (!touched && l != null && (l[2] != ownBright || l[3] != ownDim)) {      // the owner changed it in the car since
                 ownBright = l[2];
                 ownDim = l[3];
@@ -174,6 +207,9 @@ final class Engine {
             if (f[4].equals("1")) {
                 if (Integer.parseInt(f[3]) > 0) car.dimInDark(f[3].equals("2"));
                 if (Integer.parseInt(f[2]) > 0) car.brightness(Integer.parseInt(f[2]));
+            } else if (Integer.parseInt(f[2]) > 1) {        // stopped in the middle of a flash
+                int[] l = car.light();
+                if (l != null && l[2] == 1) car.brightness(Integer.parseInt(f[2]));
             }
             if (!f[0].equals("-")) {
                 car.driveModeColor(false);
@@ -201,13 +237,15 @@ final class Engine {
         double kmh = ready == 0 ? -1 : car.speed();
         int v = kmh < 0 ? -1 : (int) Math.round(km ? kmh : kmh / EfficiencyMode.KM_PER_MILE);
         int sign = miles < 0 ? -1 : car.sign();
-        if (offset.update(now, sign, car.offsetCode())) { car.keepOffset(offset.save()); pageAt = 0; }
+        if (offset.update(now, sign, car.offsetCode())) { car.keepOffset(offset.save()); pageAt = 0; flash.forget(); }
         String set = s.get("speed_offset", "auto");
         int off = set.equals("auto") ? offset.value : (int) s.number("speed_offset", 0);
         // the bare offset is no sign. As long as the offset isn't known, neither is a number that could be one
         int posted = sign < 0 || off < 0 && sign <= Offset.MOST ? 0 : sign - Math.max(0, off);
         if (posted > 0) { limit = convert(posted, miles == 0, km); limitSeen = now; }
         else if (now - limitSeen > SIGN_MS) limit = 0;
+        String f = s.get("speed_flash", "off");
+        if (!f.equals("off") && ready != 0 && flash.changed(now, posted > 0 ? limit : 0, speed.responseMs, f.equals("lower")) && !flash.on()) beginFlash(now);
         int z = speed.update(now, v, limit);
         String unit = km ? " km/h" : " mph";
         status = v < 0 ? "No speed from the car." : "Speed " + v + unit + ", posted " + (limit > 0 ? limit + unit : "none") + ", car's offset " + (off < 0 ? "not known yet" : off) + ": "

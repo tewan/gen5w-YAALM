@@ -26,7 +26,8 @@ public final class AmbientTest {
         public int[] light() { return answers ? new int[] { shows, drive, bright, dim } : null; }
         public void color(int rgb) { sent.add(rgb); writes++; if (!deaf) shows = rgb; }
         public void driveModeColor(boolean on) { drive = on ? 2 : 1; writes++; }
-        public void brightness(int raw) { bright = raw; writes++; }
+        List<Integer> levels = new ArrayList<Integer>();
+        public void brightness(int raw) { bright = raw; levels.add(raw); writes++; }
         public void dimInDark(boolean on) { dim = on ? 2 : 1; writes++; }
         public String offset() { return learned; }
         public void keepOffset(String s) { learned = s; }
@@ -53,6 +54,7 @@ public final class AmbientTest {
         Engine e = new Engine(car);
         long t = 100000;
         Drive(String s) { e.settings(new Settings(s)); }
+        void quarters(int n) throws Exception { for (int i = 0; i < n; i++) e.tick(t += 250); }
         /** seconds at a speed, using so many mi/kWh */
         void go(int seconds, double mph, double eff) throws Exception {
             car.mph = mph;
@@ -175,6 +177,46 @@ public final class AmbientTest {
         is("off: what the owner had last, all of it", d.car.bright + " " + d.car.dim + " " + hex(d.car.shows) + " " + d.car.drive + " " + d.car.kept, "8 1 " + hex(OWNER) + " 2 null");
     }
 
+    static void flash() throws Exception {
+        for (String how : new String[] { "off", "lower", "always" }) {
+            Drive d = new Drive("mode=speed\nspeed_flash=" + how + "\n");
+            d.car.mph = 40; d.car.sign = 45;
+            d.quarters(80);
+            is(how + ": the first limit isn't a change", d.car.levels, "[]");
+            d.car.sign = 35; d.quarters(20);
+            String twice = "[1, 5, 1, 5]";
+            is(how + ": lower", d.car.levels, how.equals("off") ? "[]" : twice);
+            d.car.levels.clear();
+            d.car.sign = 45; d.quarters(20);
+            is(how + ": higher", d.car.levels, how.equals("always") ? twice : "[]");
+            d.car.levels.clear();
+            d.car.sign = 0; d.quarters(80); d.car.sign = 45; d.quarters(20);
+            is(how + ": the same after a gap", d.car.levels, "[]");
+            d.car.sign = 25; d.quarters(2); d.car.sign = 45; d.quarters(20);
+            is(how + ": a misread half second", d.car.levels, "[]");
+        }
+        String s = "mode=speed\nspeed_flash=always\n";
+        Drive d = new Drive(s);
+        d.car.mph = 40; d.car.sign = 45; d.quarters(80);
+        d.car.bright = 9;       // turned up in the car meanwhile
+        d.car.sign = 35; d.quarters(20);
+        is("back to what the owner has now", d.car.levels, "[1, 9, 1, 9]");
+        d.car.sign = 45; while (d.car.bright != 1) d.quarters(1);
+        d.restart(s); d.quarters(4);
+        is("power gone in the dark: lit again", d.car.bright > 1, true);
+        d.quarters(80); d.car.sign = 35; while (d.car.bright != 1) d.quarters(1);
+        d.e.settings(new Settings("mode=static\n")); d.quarters(1);
+        is("another mode in the dark", d.car.bright > 1, true);
+        d.e.settings(new Settings(s)); d.quarters(80); d.car.sign = 45; while (d.car.bright != 1) d.quarters(1);
+        Engine.giveBack(d.car);
+        is("uninstalled in the dark", d.car.bright > 1, true);
+        d = new Drive(s + "bright_set=1\nbright=7\n");
+        d.car.mph = 40; d.car.sign = 45; d.quarters(80); d.car.levels.clear(); d.car.sign = 35; d.quarters(20);
+        is("with the brightness set here", d.car.levels, "[1, 8, 1, 8]");
+        d = new Drive(s); d.car.bright = 1; d.car.mph = 40; d.car.sign = 45; d.quarters(80); d.car.sign = 35; d.quarters(20);
+        is("a light that is off stays off", d.car.levels, "[]");
+    }
+
     static void modes() throws Exception {
         Drive d = new Drive("mode=off\n");
         d.go(600, 60);
@@ -281,7 +323,7 @@ public final class AmbientTest {
     }
 
     public static void main(String[] a) throws Exception {
-        wheel(); speed(); brightness(); modes(); efficiency();
+        wheel(); speed(); flash(); brightness(); modes(); efficiency();
         System.out.println(checks + " checks passed");
     }
 }
