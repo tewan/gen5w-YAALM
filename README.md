@@ -15,6 +15,26 @@ efficiency. Other EV6s, other regions and metric units have only been tested wit
 > let it distract you. The posted limit the car shows can be wrong or missing: the signs on the road count, not the light.
 > It is provided as is, without any warranty. Not affiliated with Kia, Hyundai or the NEMESIS project.
 
+## Which cars
+
+This is for head units on the Android-based Gen5W software with NEMESIS, in cars whose ambient light color can be chosen.
+
+| Car | |
+| --- | --- |
+| **Kia EV6**, 2022, US | Works |
+| **Kia EV6**, other years and regions | Should work, not tried |
+| **Kia Niro EV** (2023) | May work: other light packages use the same colors for it. Not tried |
+| **Other Kias** | Not known |
+| **Hyundai Ioniq 5, Ioniq 6** and other Hyundais | **Not yet.** Their light takes 64 other colors and is reported to ignore a Kia's |
+| **Genesis** | Not known |
+
+- On anything but an EV6, NEMESIS marks this package as incompatible and asks before it installs it.
+- Cars with a separate lower light, such as the Ioniq 6, would need that added too.
+- *Efficiency* is for electric cars.
+- The Linux-based Gen5W_L doesn't run NEMESIS packages like this one. See [luce](https://github.com/LocalPaperAI/luce).
+
+Tried it on another car? Please open an issue with the car, its year and region, and what worked.
+
 ## Modes
 
 | Mode | The light |
