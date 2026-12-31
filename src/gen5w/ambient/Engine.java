@@ -89,8 +89,10 @@ final class Engine {
         if (flash.on()) flash(now);
         else brightness(now);
         int rgb = Wheel.RGB[want];
+        boolean room = fresh || mode.equals("static") || budget.has(now, needs);
+        if (rgb != shown && !room) status += " Waiting: too many light changes this hour.";
         if (flash.on() && !flash.hidden(now) && !fresh) return;
-        if (rgb != shown && (fresh || mode.equals("static") || budget.has(now, needs))) {
+        if (rgb != shown && room) {
             car.color(rgb);
             boolean first = shown == -1 || budget.used < 4;
             budget.use(now);

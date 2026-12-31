@@ -309,14 +309,37 @@ public final class AmbientTest {
         String re = s + "eff_follow=recharge\n";
         o.e.settings(new Settings(re)); o.go(2, 60, 5.0);
         is("since recharge, at once", hex(o.car.shows) + o.e.status().startsWith("2.9 mi/kWh since recharge. Step 1 of 5."), hex(RED) + "true");
-        o.car.cluster = 3.8; o.go(60, 60); is("then slowly", hex(o.car.shows), hex(RED));
-        o.go(300, 60); is("the average", hex(o.car.shows), hex(Wheel.RGB[30]));
+        o.car.cluster = 3.8; o.go(20, 60); is("the average", hex(o.car.shows), hex(Wheel.RGB[30]));
         o = new Drive(re); o.go(5, 30); o.car.cluster = 4.5; o.go(2, 30);
         is("the first number of a drive", hex(o.car.shows), hex(Wheel.RGB[47]));
         o = new Drive("mode=off\n"); o.go(600, 60, 5.0);
         is("counting while off sends nothing", o.car.writes, 0);
         o.e.settings(new Settings(s)); o.go(2, 60, 5.0);
         is("and is there when chosen", hex(o.car.shows), hex(Wheel.RGB[47]));
+        // the owner's report: a poor start, then a good drive. The color has to be that of the number, all along
+        for (int steps = 3; steps <= 7; steps += 2) for (int km = 0; km < 2; km++) {
+            int[] w = Wheel.blend(22, 30, 47, steps);
+            o = new Drive("mode=efficiency\neff_average=3.8\neff_average_km=16.4\neff_steps=" + steps + "\n" + (km == 1 ? "units=km\n" : ""));
+            o.go(80, 30, 1.6);
+            for (int i = 0; i < 80; i++) {
+                o.go(20, 55, i < 50 ? 5.2 : 2);
+                double n = Double.parseDouble(o.e.status().split(" ")[0]);
+                String has = hex(o.car.shows);
+                EfficiencyMode m = new EfficiencyMode();
+                m.steps = steps; m.levels(new Levels(km == 1, km == 1 ? 16.4 : 3.8, 10, 10));
+                boolean fits = false;
+                for (double off = -EfficiencyMode.EDGE - .05; off <= EfficiencyMode.EDGE + .05; off += .01) fits |= has.equals(hex(Wheel.RGB[w[m.stepFor(n + off)]]));
+                is(steps + " steps, the color for " + n, fits, true);
+            }
+        }
+        for (int steps = 3; steps <= 7; steps += 2) for (int from = 30; from <= 46; from++) for (int to = 30; to <= 46; to++) {
+            if (from == to) continue;       // whole tenths, as the car gives them: never left on the color before
+            o = new Drive("mode=efficiency\neff_average=3.8\neff_follow=recharge\neff_steps=" + steps + "\n");
+            o.car.cluster = from / 10.0; o.go(20, 30);
+            o.car.cluster = to / 10.0; o.go(20, 30);
+            EfficiencyMode m = new EfficiencyMode(); m.steps = steps;
+            is(steps + " steps, " + from + " to " + to, hex(o.car.shows), hex(Wheel.RGB[Wheel.blend(22, 30, 47, steps)[m.stepFor(to / 10.0)]]));
+        }
         int[] c = Wheel.blend(22, 30, 47, 5);
         Drive d = new Drive(s);
         d.go(25, 60, 2.0);

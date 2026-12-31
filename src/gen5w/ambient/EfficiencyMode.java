@@ -14,11 +14,12 @@ final class EfficiencyMode {
     static final double LOSSES = 1.105;
     /** before half a mile the odometer, in tenths of a km, is too coarse */
     static final double ENOUGH_KM = 0.8;
-    /** back towards the average, a reading has to be this much of a step past the edge */
-    static final double HOLD = 0.15;
-    static final long GAP_MS = 120000;
+    /** a reading this close to the edge of the step shown still belongs to it, so that one on the edge doesn't flicker */
+    static final double EDGE = 0.02;
+    /** the least time between two changes of color */
+    static final long GAP_MS = 15000;
 
-    double low = 2.5, mid = 3.3, high = 4.2;    // mi/kWh
+    private Levels levels = new Levels(false, 3.8, 10, 10);
     int steps = 5;
 
     private double from, km, wh;        // since the drive began, or since this was started in the middle of it
@@ -34,11 +35,7 @@ final class EfficiencyMode {
         step = -1;      // the owner is choosing: straight to the right color
     }
 
-    void levels(Levels l) {
-        low = l.milesPerKwh(l.low);
-        mid = l.milesPerKwh(l.average);
-        high = l.milesPerKwh(l.high);
-    }
+    void levels(Levels l) { levels = l; }
 
     /**
      * A reading. e: the car's totals of this drive, {motor 1, motor 2, climate, electronics, battery care} in Wh, or null.
@@ -76,28 +73,27 @@ final class EfficiencyMode {
     /** the step the light shows already, as far as the lamp says: then the drive begins without a change */
     void begin(int shown) { step = shown; }
 
-    /** 0 (low) to steps - 1 (high), for so many mi/kWh. Straight there at first, then one step at a time, GAP_MS between two */
+    /** the step for a number as it is shown, in tenths and in the unit of the levels: what the page says is what the light does */
+    int stepFor(double v) {
+        Levels l = levels;
+        v = Levels.tenth(v);
+        double up = (v - l.average) / (l.high - l.average), down = (v - l.average) / (l.low - l.average);
+        double x = up >= 0 ? 1 + up : 1 - down;     // 0 at low, 1 at the average, 2 at high
+        if (x <= 1e-6) return 0;
+        if (x >= 2 - 1e-6) return steps - 1;
+        return Math.min(steps - 2, 1 + (int) (x / 2 * (steps - 2) + 1e-6));     // those between, each with the same share
+    }
+
+    /** 0 (low) to steps - 1 (high), for so many mi/kWh, NaN for not known. Always straight to the right one */
     int update(long t, double v) {
         boolean first = step < 0 || guess;
         if (step < 0) step = (steps - 1) / 2;
         guess = first && Double.isNaN(v);
         if (Double.isNaN(v) || !first && t - changed < GAP_MS) return step;
-        // the outer colors from low and high on; between them the others, each with the same share
-        v = Levels.tenth(v * 10) / 10;
-        double x = v <= mid ? (v - low) / (mid - low) : 1 + (v - mid) / (high - mid);
-        double at = 1 + x / 2 * (steps - 2);
-        double middle = steps / 2.0;
-        int to = x <= 1e-6 ? 0 : x >= 2 - 1e-6 ? steps - 1 : Math.min(steps - 2, (int) at);
-        if (first) {
-            changed = t;
-            return step = to;
-        }
-        boolean inward = to > step && step < middle - 1 || to < step && step > middle;
-        double past = to > step ? at - (step + 1) : step - at;
-        if (to != step && !(inward && past < HOLD)) {
-            step += to > step ? 1 : -1;
-            changed = t;
-        }
-        return step;
+        double shown = levels.metric ? Levels.other(v) : v;
+        int to = stepFor(shown);
+        if (to == step || !first && (stepFor(shown - EDGE) == step || stepFor(shown + EDGE) == step)) return step;
+        changed = t;
+        return step = to;
     }
 }

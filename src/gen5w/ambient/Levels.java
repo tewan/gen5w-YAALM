@@ -21,8 +21,6 @@ final class Levels {
     /** mi/kWh to kWh/100 km, and back */
     static double other(double v) { return 100 / EfficiencyMode.KM_PER_MILE / v; }
 
-    double milesPerKwh(double v) { return metric ? other(v) : v; }
-
     String unit() { return metric ? "kWh/100 km" : "mi/kWh"; }
 
     static String n(double v) { return String.format(Locale.US, "%.1f", v); }

@@ -2,12 +2,12 @@
 
 # gen5w-YAALM
 
-**0.5.0-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
+**0.5.1-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
 
 Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small service, set up on its page in NEMESIS Manager.
 
-**Status: early.** 0.4.0 was driven in one 2022 EV6 and works there, with the car's average since recharge. *This Drive* and the
-slower flash are new in 0.5.0 and have only been tested on a PC.
+**Status: early.** 0.5.0 was driven in one 2022 EV6. The colors of Efficiency lagged behind the number there; 0.5.1 corrects that, tested
+so far only on a PC.
 
 > [!WARNING]
 > **Use at your own risk.** This runs as root on your car's head unit. Install it and set it up only while parked, and never
@@ -53,7 +53,8 @@ drive well over what would be a posted 5. If it gets it wrong, pick 0, 5 or 10.
   when this package started if that was later. It counts in every mode, and shows after half a mile. It can differ a little from the
   cluster's.
 - *Follow: Since Recharge* is the average the car keeps itself, as on the cluster.
-- Straight to the right color when you choose the mode, then one step at a time, at most every 2 minutes.
+- Straight to the right color when you choose the mode, and from then on with
+  the number, at most every 15 seconds.
 - **Use Kilowatch Average**: with [Kilowatch](https://github.com/zpoon/gen5w-kilowatch) installed, the average of all drives in its
   log. The log is only read. Kilowatch doesn't offer it to other apps, so an update of Kilowatch may end this. Then, or with
   under 19 miles logged, your own average counts.
@@ -76,7 +77,7 @@ It was called gen5w-Simple-Ambient up to 0.2.0. NEMESIS takes this for another p
 are not carried over.
 
 1. Uninstall any other lighting package first (Ambient+, Light Vibes, Light Studio, Synesthesia). NEMESIS 1.18.0 or later is needed.
-2. Unzip `gen5w-yaalm-0.5.0-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
+2. Unzip `gen5w-yaalm-0.5.1-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
 3. Parked, plug it in and confirm. Then open **gen5w-YAALM** in NEMESIS Manager and pick a mode.
 
 **Remove:** uninstall it in NEMESIS. The car's own light comes back.
