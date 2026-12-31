@@ -14,13 +14,13 @@ final class Engine {
     private Settings s = new Settings("");
     private String mode = "";
     private SpeedMode speed = new SpeedMode();
-    private EfficiencyMode eff = new EfficiencyMode();
+    private final EfficiencyMode eff = new EfficiencyMode();
     private final Flash flash = new Flash();
     private boolean ours, fresh, touched;
     private int shown = -1, bright = -1, dim = -1;             // what the light has as far as known, -1 not known
     private int ownBright = -1, ownDim = -1;
     private int tries, wasReady = -1, limit;
-    private long tryAt, checkAt = -1, limitSeen, averageAt, pageAt;
+    private long energyAt, tryAt, checkAt = -1, limitSeen, averageAt, pageAt;
     private double average = Double.NaN;        // Kilowatch's, mi/kWh
     private Levels levels;
     private String status = "Starting.", light = "", paged = "";
@@ -36,7 +36,6 @@ final class Engine {
         if (!n.mode().equals(mode)) {
             mode = n.mode();
             speed = new SpeedMode();
-            eff = new EfficiencyMode();
             limit = 0;
             car.log("mode: " + mode);
         }
@@ -68,6 +67,10 @@ final class Engine {
         int ready = car.ready();
         if (wasReady == 0 && ready == 1 && checkAt < 0) checkAt = now;      // switched on again: is it still our color
         wasReady = ready;
+        if (ready != 0 && now - energyAt >= 1000) {      // in every mode, so that it is there when Efficiency is chosen
+            energyAt = now;
+            eff.add(car.odometerKm(), car.energy());
+        }
 
         int want, needs = 1;
         if (mode.equals("static")) {
@@ -231,13 +234,18 @@ final class Engine {
         return fromKm == toKm ? v : (int) Math.round(toKm ? v * EfficiencyMode.KM_PER_MILE : v / EfficiencyMode.KM_PER_MILE);
     }
 
+    /** the upper limit: the owner's, or the offset set in the car once that is known */
+    private int over(int off, boolean carKm, boolean km) {
+        return s.on("speed_over_match", false) && off >= 0 ? convert(off, carKm, km) : (int) s.number("speed_over", 5);
+    }
+
     private int speedZone(long now, int ready) throws Exception {
         int miles = car.miles();
         boolean km = kilometers();
         double kmh = ready == 0 ? -1 : car.speed();
         int v = kmh < 0 ? -1 : (int) Math.round(km ? kmh : kmh / EfficiencyMode.KM_PER_MILE);
         int sign = miles < 0 ? -1 : car.sign();
-        if (offset.update(now, sign, car.offsetCode())) { car.keepOffset(offset.save()); pageAt = 0; flash.forget(); }
+        if (offset.update(now, sign, car.offsetCode(), kmh < 0 ? -1 : miles == 1 ? kmh / EfficiencyMode.KM_PER_MILE : kmh)) { car.keepOffset(offset.save()); pageAt = 0; flash.forget(); }
         String set = s.get("speed_offset", "auto");
         int off = set.equals("auto") ? offset.value : (int) s.number("speed_offset", 0);
         // the bare offset is no sign. As long as the offset isn't known, neither is a number that could be one
@@ -246,6 +254,7 @@ final class Engine {
         else if (now - limitSeen > SIGN_MS) limit = 0;
         String f = s.get("speed_flash", "off");
         if (!f.equals("off") && ready != 0 && flash.changed(now, posted > 0 ? limit : 0, speed.responseMs, f.equals("lower")) && !flash.on()) beginFlash(now);
+        speed.over = over(off, miles == 0, km);
         int z = speed.update(now, v, limit);
         String unit = km ? " km/h" : " mph";
         status = v < 0 ? "No speed from the car." : "Speed " + v + unit + ", posted " + (limit > 0 ? limit + unit : "none") + ", car's offset " + (off < 0 ? "not known yet" : off) + ": "
@@ -271,10 +280,11 @@ final class Engine {
     }
 
     private int efficiencyColor(long now, int ready) {
-        if (ready != 0) eff.add(car.odometerKm(), car.energy());
-        double v = eff.now();
-        int i = eff.update(now);
-        status = (Double.isNaN(v) ? "Not enough driven yet." : v >= 99 ? "Using no energy." : Levels.n(levels.metric ? Levels.other(v) : v) + " " + levels.unit() + ".")
+        double v = ready == 0 ? Double.NaN : car.clusterAverage();
+        boolean cluster = !Double.isNaN(v);
+        if (!cluster && ready != 0) v = eff.now();
+        int i = eff.update(now, v);
+        status = (Double.isNaN(v) ? "The cluster shows no average, and not enough was driven yet." : v >= 99 ? "Using no energy." : Levels.n(levels.metric ? Levels.other(v) : v) + " " + levels.unit() + (cluster ? " on the cluster." : " over the last 5 miles, as the cluster shows none."))
                 + " Step " + (i + 1) + " of " + eff.steps + ".";
         return colors()[i];
     }
@@ -293,6 +303,7 @@ final class Engine {
         } else if (mode.equals("speed")) {
             int p = km ? 100 : 60;
             String set = s.get("speed_offset", "auto");
+            speed.over = over(set.equals("auto") ? offset.value : (int) s.number("speed_offset", 0), car.miles() == 0, km);
             key = "speed_text";
             text = "Posted " + p + ": below at " + (p - speed.under - 1) + " or less, within " + (p - speed.under) + " to " + (p + speed.over) + ", over at "
                     + (p + speed.over + 1) + " or more" + (set.equals("auto") ? ". Car's offset: " + (offset.value < 0 ? "not known yet" : "" + offset.value) : "");

@@ -18,6 +18,8 @@ public final class AmbientTest {
         int shows = OWNER, drive = 2, sign, offset, code = 1, miles = 1, ready = 1, bright = 5, dim = 1;
         double mph, km = 1000;
         double[] wh = new double[5];
+        double cluster = Double.NaN;
+        public double clusterAverage() { return cluster; }
         boolean answers = true, deaf, busy;
         String kept, log, learned;
         java.util.Map<String, String> rows = new java.util.HashMap<String, String>();
@@ -117,6 +119,20 @@ public final class AmbientTest {
         is("and right", hex(d.car.shows), hex(RED));
         d.restart("mode=speed\n"); d.go(10, 66);
         is("kept over a restart", hex(d.car.shows), hex(RED));
+
+        d = new Drive("mode=speed\nspeed_over_match=1\nspeed_over=20\n");       // the code stays 0, as in the owner's car
+        d.car.code = 0; d.car.offset = 5; d.go(10, 0);
+        is("matching: the page", d.car.rows.get("speed_text"), "Posted 60: below at 49 or less, within 50 to 65, over at 66 or more. Car's offset: 5");
+        d.car.sign = 60; d.go(60, 65); is("matching 5, 65", hex(d.car.shows), hex(WHITE));
+        d.go(7, 66); is("matching 5, 66", hex(d.car.shows), hex(RED));
+        d.car.offset = 10; d.car.sign = 0; d.go(10, 45);
+        is("set higher in the car, seen on the road", d.car.learned, "0 10");
+        d.car.sign = 60; d.go(40, 70); is("matching 10, 70", hex(d.car.shows), hex(WHITE));
+        d.go(7, 71); is("matching 10, 71", hex(d.car.shows), hex(RED));
+        d.car.offset = 5; d.car.sign = 0; d.go(10, 0);
+        is("and lower again", d.car.learned, "0 5");
+        d = new Drive("mode=speed\nspeed_over_match=1\nspeed_over=8\n");
+        d.car.sign = 60; d.go(30, 68); is("not known yet: the owner's own", hex(d.car.shows), hex(WHITE));
 
         d = new Drive("mode=speed\nspeed_offset=5\n");
         d.car.offset = 5; d.car.code = -1; d.car.sign = 60;
@@ -271,12 +287,24 @@ public final class AmbientTest {
             }
         }
         s += "5\n";
+        Drive o = new Drive("mode=speed\n");       // as the owner did: Efficiency chosen late in a drive
+        o.go(600, 60, 5.0);
+        o.e.settings(new Settings(s)); o.go(2, 60, 5.0);
+        is("chosen late, no cluster average: there at once", hex(o.car.shows), hex(Wheel.RGB[47]));
+        o.car.cluster = 3.2; o.e.settings(new Settings("mode=speed\n")); o.go(2, 60);
+        o.e.settings(new Settings(s)); o.go(2, 60, 5.0);
+        is("the cluster's counts, at once", hex(o.car.shows), hex(RED));
+        is("and is said", o.e.status().startsWith("3.2 mi/kWh on the cluster. Step 1 of 5."), true);
+        o.car.cluster = 3.8; o.go(60, 60); is("then slowly", hex(o.car.shows), hex(RED));
+        o.go(300, 60); is("the average", hex(o.car.shows), hex(Wheel.RGB[30]));
+        o.car.cluster = Double.NaN; o = new Drive(s); o.go(5, 30); o.car.cluster = 4.5; o.go(2, 30);
+        is("the first number of a drive", hex(o.car.shows), hex(Wheel.RGB[47]));
         int[] c = Wheel.blend(22, 30, 47, 5);
         Drive d = new Drive(s);
         d.go(110, 60, 2.0);
         is("before two miles: the middle", hex(d.car.shows), hex(Wheel.RGB[c[2]]));
         d.go(20, 60, 2.0);
-        is("one step first", hex(d.car.shows), hex(Wheel.RGB[c[1]]));
+        is("straight to it", hex(d.car.shows), hex(Wheel.RGB[c[0]]));
         is("the page", d.car.rows.get("eff_text"), "Inefficient at 3.4 or less, average 3.8, efficient at 4.2 or more mi/kWh");
         is("which rows", d.car.rows.get("view"), "mi");
         d.go(2400, 60, 5.0);

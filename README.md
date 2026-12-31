@@ -2,12 +2,12 @@
 
 # gen5w-YAALM
 
-**0.3.0-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
+**0.4.0-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
 
 Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small service, set up on its page in NEMESIS Manager.
 
-**Status: early.** 0.1.0 changed the colors properly in one 2022 EV6. What is new since (brightness, the offset of the
-posted limit, the simpler efficiency, the flash) has only been tested with simulated drives on a PC.
+**Status: early.** 0.3.0 was driven in one 2022 EV6: the colors, the brightness and finding the car's offset of 5 work there.
+Efficiency by the cluster's average and *Match the Car's Offset* are new in 0.4.0 and have only been tested on a PC.
 
 > [!WARNING]
 > **Use at your own risk.** This runs as root on your car's head unit. Install it and set it up only while parked, and never
@@ -29,6 +29,7 @@ posted limit, the simpler efficiency, the flash) has only been tested with simul
 ### Speed Limit
 
 - *Lower Limit* 10 at a posted 60: 50 is within range, 49 is below. *Upper Limit* 5: 65 is within range, 66 is over.
+- *Upper Limit: Match the Car's Offset* takes the offset set in the car (below) as the upper limit. Until it is known, your own counts.
 - Over shows after the *Grace Period* (5 seconds). Everything else shows after the *Response Time* (1 second).
 - Over for longer than *Ignore the Limit After* (1 minute, counted from when you went over), the limit is taken to be wrong:
   within range, until you have slowed down to the upper limit.
@@ -42,13 +43,15 @@ posted limit, the simpler efficiency, the flash) has only been tested with simul
 **Speed Limit Offset Set in the Car.** With an offset in the car's Driver Assistance settings, the car passes on the posted
 limit with it added: 65 for a 60. It is taken off again. *Automatic* finds it: where nothing is posted, the car passes on the bare
 offset, so the lowest number seen for 5 seconds is it. The car's own setting can be read too, but only as a code whose meaning
-isn't known, so it only tells that the offset was changed and has to be found again. If it gets it wrong, pick 0, 5 or 10.
+isn't known (0 with an offset of 5), so it only tells that the offset has to be found again. A higher offset is also noticed when you
+drive well over what would be a posted 5. If it gets it wrong, pick 0, 5 or 10.
 
 ### Efficiency
 
 - The average is the middle color, and the ends are your percentages from it, to the nearest tenth: 3.8 with 10 % is 3.4 and 4.2.
-- It follows the last 5 miles of this drive, from the car's own energy totals. The first 2 miles don't count.
-- One step at a time, at most every 2 minutes.
+- It follows the average efficiency the cluster shows. Where the cluster gives none, it is worked out over the last 5 miles of this
+  drive from the car's energy totals, once 2 miles are driven.
+- Straight to the right color when you choose the mode, then one step at a time, at most every 2 minutes.
 - **Use Kilowatch Average**: with [Kilowatch](https://github.com/zpoon/gen5w-kilowatch) installed, the average of all drives in its
   log. The log is only read. Kilowatch doesn't offer it to other apps, so an update of Kilowatch may end this. Then, or with
   under 19 miles logged, your own average counts.
@@ -71,7 +74,7 @@ It was called gen5w-Simple-Ambient up to 0.2.0. NEMESIS takes this for another p
 are not carried over.
 
 1. Uninstall any other lighting package first (Ambient+, Light Vibes, Light Studio, Synesthesia). NEMESIS 1.18.0 or later is needed.
-2. Unzip `gen5w-yaalm-0.3.0-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
+2. Unzip `gen5w-yaalm-0.4.0-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
 3. Parked, plug it in and confirm. Then open **gen5w-YAALM** in NEMESIS Manager and pick a mode.
 
 **Remove:** uninstall it in NEMESIS. The car's own light comes back.
@@ -82,7 +85,7 @@ are not carried over.
 2. *Off*: your own color, and the drive mode color if you had it on.
 3. *Speed Limit*, parked for ten seconds: **Range** should end in the offset you set in the car. Then, on a drive with a
    passenger, **Status** should show the cluster's speed and the posted limit.
-4. *Efficiency*: after 2 miles **Status** shows your efficiency. Compare it with Kilowatch's.
+4. *Efficiency*: **Status** should show the same average as the cluster, and say `on the cluster`.
 5. *Set Brightness*, then untick it: the car's own comes back.
 
 If something is off, press **Report** and open an issue with the log (Manager, Logs, `ambient`).

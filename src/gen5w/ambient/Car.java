@@ -25,6 +25,8 @@ interface Car {
     /** 1 ready to drive, 0 not, -1 not known */
     int ready();
     double odometerKm();
+    /** the average efficiency the cluster shows, in mi/kWh; NaN for none */
+    double clusterAverage();
     /** see EfficiencyMode.add */
     int[] energy();
     String kilowatchLog();

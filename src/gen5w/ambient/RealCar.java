@@ -255,6 +255,15 @@ final class RealCar implements Car {
         return o > 0 && o < 20000000 ? o / 10.0 : -1;
     }
 
+    /** AVG_FCI in tenths, 1023 for none; its unit 2 mi/kWh (seen on US EV6s), 1 kWh/100 km, 3 km/kWh (taken over from Ambient+) */
+    @Override public double clusterAverage() {
+        int u = hev.read("AVG_FCU"), v = hev.read("AVG_FCI");
+        if (v <= 0 || v >= 1000) return Double.NaN;
+        double x = v / 10.0;
+        if (u < 0) u = miles() == 1 ? 2 : 1;        // the unit has another name on this unit's software
+        return u == 2 ? x : u == 1 ? Levels.other(x) : u == 3 ? x / EfficiencyMode.KM_PER_MILE : Double.NaN;
+    }
+
     @Override public int[] energy() {
         int m1 = hev.read("MCU_MG1MOTPOWER_WH"), m2 = hev.read("MCU_MG2MOTPOWER_WH"), c = hev.read("DATC_CLMTPWRSUM_W"),
             e = hev.read("LDC_LOADPWRSUMVAL"), h = hev.read("XEV_BATHEATPWRSUM_WH"), b = hev.read("DATC_BATTERYPOWSUM_WH");
@@ -268,7 +277,8 @@ final class RealCar implements Car {
     String raw() {
         int[] e = energy();
         return "speed " + speed() + " km/h, sign " + sign() + ", offset code " + offsetCode() + offsetWrong + ", miles " + miles()
-                + ", ready " + ready() + ", odometer known " + (odometerKm() > 0) + ", energy " + java.util.Arrays.toString(e) + "\nsign frame " + sign.frame();
+                + ", ready " + ready() + ", odometer known " + (odometerKm() > 0) + ", energy " + java.util.Arrays.toString(e) + "\ncluster average " + hev.read("AVG_FCI") + " unit " + hev.read("AVG_FCU") + " digit " + hev.read("AVG_FCL_DIGIT")
+                + ", drive " + hev.read("AVG_FCL_DRIVE_INFO") + ", term " + hev.read("TERM_AVG_FCI") + "\nsign frame " + sign.frame();
     }
 
     @Override public String kilowatchLog() { return read(new File(Kilowatch.LOG)); }

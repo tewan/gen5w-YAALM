@@ -4,9 +4,9 @@ version=1.2
 id=yaalm
 name=gen5w-YAALM
 type=service
-package-version=0.3.0
+package-version=0.4.0
 favicon=icon.png
-changelog="New name, and a flash when the posted limit changes"
+changelog="Efficiency from the cluster, upper limit from the car"
 short-desc="Yet Another Ambient Light Mod: static, speed limit, efficiency"
 detailed-desc="Three calm modes for the EV6's ambient light: one color, three colors by the posted speed limit, or 3 to 7 by your efficiency. Changes the light as rarely as it can. Alpha version, at your own risk."
 os="CVEV.*"
@@ -109,6 +109,14 @@ default=10
 show-if=mode=speed
 
 [setting.11]
+key=speed_over_match
+type=checkbox
+title=Upper Limit: Match the Car's Offset
+default=0
+summary=The Highway Driving Assist offset set in the car is the upper limit. Until it is known, your own counts.
+show-if=mode=speed
+
+[setting.12]
 key=speed_over
 type=slider
 title=Upper Limit
@@ -118,16 +126,16 @@ max=40
 step=1
 unit=mph or km/h
 default=5
-show-if=mode=speed
+show-if=speed_over_match=0
 
-[setting.12]
+[setting.13]
 key=speed_text
 type=info
 title=Range
 summary=Filled in a moment after a change.
 show-if=mode=speed
 
-[setting.13]
+[setting.14]
 key=speed_offset
 type=choice
 title=Speed Limit Offset Set in the Car
@@ -136,7 +144,7 @@ default=auto
 summary=The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.
 show-if=mode=speed
 
-[setting.14]
+[setting.15]
 key=speed_flash
 type=choice
 title=Flash on Change
@@ -145,12 +153,12 @@ default=off
 summary=When the posted limit changes, the light goes off and on twice. Each time is 4 more light changes, and possibly more wear.
 show-if=mode=speed
 
-[setting.15]
+[setting.16]
 type=heading
 title=Delays
 show-if=mode=speed
 
-[setting.16]
+[setting.17]
 key=speed_grace
 type=slider
 title=Grace Period
@@ -162,7 +170,7 @@ unit=seconds
 default=5
 show-if=mode=speed
 
-[setting.17]
+[setting.18]
 key=speed_response
 type=slider
 title=Response Time
@@ -174,7 +182,7 @@ unit=seconds
 default=1
 show-if=mode=speed
 
-[setting.18]
+[setting.19]
 key=speed_giveup
 type=choice
 title=Ignore the Limit After
@@ -183,12 +191,12 @@ default=60
 summary=Over for this long, the posted limit is taken to be wrong: within range, until you slow down to the upper limit.
 show-if=mode=speed
 
-[setting.19]
+[setting.20]
 type=heading
 title=Colors
 show-if=mode=efficiency
 
-[setting.20]
+[setting.21]
 key=eff_color_low
 type=color
 title=Inefficient
@@ -196,7 +204,7 @@ choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc3
 default=#fe0145
 show-if=mode=efficiency
 
-[setting.21]
+[setting.22]
 key=eff_color_mid
 type=color
 title=Average
@@ -204,7 +212,7 @@ choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc3
 default=#ffc358
 show-if=mode=efficiency
 
-[setting.22]
+[setting.23]
 key=eff_color_high
 type=color
 title=Efficient
@@ -212,7 +220,7 @@ choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc3
 default=#51e176
 show-if=mode=efficiency
 
-[setting.23]
+[setting.24]
 key=eff_steps
 type=choice
 title=Color Steps
@@ -221,12 +229,12 @@ default=5
 summary=More steps mean more light changes, and possibly more wear.
 show-if=mode=efficiency
 
-[setting.24]
+[setting.25]
 type=heading
 title=Efficiency Levels
 show-if=mode=efficiency
 
-[setting.25]
+[setting.26]
 key=eff_kilowatch
 type=checkbox
 title=Use Kilowatch Average
@@ -234,11 +242,11 @@ default=0
 summary=The average of all drives in Kilowatch's log.
 show-if=mode=efficiency
 
-[setting.26]
+[setting.27]
 key=view
 type=hidden
 
-[setting.27]
+[setting.28]
 key=eff_average
 type=number
 title=Your Average Efficiency
@@ -249,7 +257,7 @@ unit=mi/kWh
 default=3.8
 show-if=view=mi
 
-[setting.28]
+[setting.29]
 key=eff_average_km
 type=number
 title=Your Average Efficiency
@@ -260,14 +268,14 @@ unit=kWh/100 km
 default=16.4
 show-if=view=km
 
-[setting.29]
+[setting.30]
 key=eff_text
 type=info
 title=Levels
 summary=Filled in a moment after a change.
 show-if=mode=efficiency
 
-[setting.30]
+[setting.31]
 key=eff_worse
 type=slider
 title=Inefficient
@@ -279,7 +287,7 @@ unit=%
 default=10
 show-if=mode=efficiency
 
-[setting.31]
+[setting.32]
 key=eff_better
 type=slider
 title=Efficient
@@ -291,12 +299,12 @@ unit=%
 default=10
 show-if=mode=efficiency
 
-[setting.32]
+[setting.33]
 type=heading
 title=Brightness
 show-if=mode!=off
 
-[setting.33]
+[setting.34]
 key=bright_set
 type=checkbox
 title=Set Brightness
@@ -304,7 +312,7 @@ default=0
 summary=Off keeps the brightness set in the car.
 show-if=mode!=off
 
-[setting.34]
+[setting.35]
 key=bright
 type=slider
 title=Brightness
@@ -314,7 +322,7 @@ step=1
 default=7
 show-if=bright_set=1
 
-[setting.35]
+[setting.36]
 key=bright_dim
 type=checkbox
 title=Dimmed in Dark
@@ -322,11 +330,11 @@ default=1
 summary=Lets the car dim the light when it is dark outside.
 show-if=bright_set=1
 
-[setting.36]
+[setting.37]
 type=heading
 title=Help
 
-[setting.37]
+[setting.38]
 key=show
 type=button
 title=Status
@@ -334,7 +342,7 @@ summary=What the light follows right now.
 button=Show
 run=bin/status.sh
 
-[setting.38]
+[setting.39]
 key=report
 type=button
 title=Report

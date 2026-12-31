@@ -3,7 +3,10 @@ package gen5w.ambient;
 
 import java.util.ArrayDeque;
 
-/** The efficiency of the last few miles, and which step between the low and the high color it stands for. */
+/**
+ * Which step between the low and the high color an efficiency stands for. And the efficiency of the last few miles, worked out
+ * here for a car whose cluster doesn't tell its own.
+ */
 final class EfficiencyMode {
     static final double KM_PER_MILE = 1.609344;
     /**
@@ -25,11 +28,13 @@ final class EfficiencyMode {
     private double km = Double.NaN, wh;
     private int[] was;
     private int step = -1;
+    private boolean guess;      // the middle, for want of a reading
     private long changed;
 
     void read(Settings s) {
         int n = (int) s.number("eff_steps", 5);
-        if (n != steps) { steps = n; step = -1; }
+        steps = n;
+        step = -1;      // the owner is choosing: straight to the right color
     }
 
     void levels(Levels l) {
@@ -81,17 +86,22 @@ final class EfficiencyMode {
     /** the step the light shows already, as far as the lamp says: then the drive begins without a change */
     void begin(int shown) { step = shown; }
 
-    /** 0 (low) to steps - 1 (high). It goes one step at a time, with GAP_MS between two */
-    int update(long t) {
-        double v = now();
-        if (step < 0) { step = (steps - 1) / 2; changed = t; }
-        if (Double.isNaN(v) || t - changed < GAP_MS) return step;
+    /** 0 (low) to steps - 1 (high), for so many mi/kWh. Straight there at first, then one step at a time, GAP_MS between two */
+    int update(long t, double v) {
+        boolean first = step < 0 || guess;
+        if (step < 0) step = (steps - 1) / 2;
+        guess = first && Double.isNaN(v);
+        if (Double.isNaN(v) || !first && t - changed < GAP_MS) return step;
         // the outer colors from low and high on; between them the others, each with the same share
         v = Levels.tenth(v * 10) / 10;
         double x = v <= mid ? (v - low) / (mid - low) : 1 + (v - mid) / (high - mid);
         double at = 1 + x / 2 * (steps - 2);
         double middle = steps / 2.0;
         int to = x <= 1e-6 ? 0 : x >= 2 - 1e-6 ? steps - 1 : Math.min(steps - 2, (int) at);
+        if (first) {
+            changed = t;
+            return step = to;
+        }
         boolean inward = to > step && step < middle - 1 || to < step && step > middle;
         double past = to > step ? at - (step + 1) : step - at;
         if (to != step && !(inward && past < HOLD)) {

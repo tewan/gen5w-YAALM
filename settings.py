@@ -42,7 +42,9 @@ add("checkbox", "No Posted Limit: Same as Within Range", "speed_none_same", S, d
 color("No Posted Limit", "speed_color_none", "#881def", "speed_none_same=0")
 add("heading", "Limits", show=S)
 slider("Lower Limit", "speed_under", 0, 40, 10, MPH, S, "More than this much below the posted limit is below range.")
-slider("Upper Limit", "speed_over", 0, 40, 5, MPH, S, "More than this much above the posted limit is over.")
+add("checkbox", "Upper Limit: Match the Car's Offset", "speed_over_match", S, default=0,
+    summary="The Highway Driving Assist offset set in the car is the upper limit. Until it is known, your own counts.")
+slider("Upper Limit", "speed_over", 0, 40, 5, MPH, "speed_over_match=0", "More than this much above the posted limit is over.")
 add("info", "Range", "speed_text", S, summary="Filled in a moment after a change.")
 add("choice", "Speed Limit Offset Set in the Car", "speed_offset", S, choices="auto:Automatic|0:0|5:5 over|10:10 over", default="auto",
     summary="The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.")
