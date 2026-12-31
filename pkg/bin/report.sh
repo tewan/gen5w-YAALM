@@ -1,6 +1,6 @@
 #!/system/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# The Write button: the settings, the state and the car's raw readings into the service's log (Manager, Logs).
+# The Save Diagnostic Data button: the settings, the state and the car's raw readings into the service's log (Manager, Logs).
 {
     echo "===== report"
     getprop ro.build.product

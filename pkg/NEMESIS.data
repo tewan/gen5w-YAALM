@@ -4,9 +4,9 @@ version=1.2
 id=yaalm
 name=gen5w-YAALM
 type=service
-package-version=0.6.0
+package-version=0.6.1
 favicon=icon.png
-changelog="New icon, an Advanced page and a choice of light change limit"
+changelog="New icon, Advanced page, choice of light change limit"
 short-desc="Yet Another Ambient Light Mod: static, speed limit, efficiency"
 detailed-desc="Three calm modes for the EV6's ambient light: one color, three colors by the posted speed limit, or 3 to 7 by your efficiency. Changes the light as rarely as it can. Alpha version, at your own risk."
 os="CVEV.*"
@@ -334,7 +334,7 @@ run=bin/status.sh
 key=advanced
 type=page
 title=Advanced
-summary=Light change limit, fine tuning and the report.
+summary=Light change limit, fine tuning and diagnostics.
 
 [setting.39]
 key=changes
@@ -342,8 +342,8 @@ type=choice
 title=Light Change Limit
 page=advanced
 default=default
-choices=safe:Safe, 60 an hour|default:Default, 120 an hour|generous:Generous, 240 an hour|always:Always, up to 2 a second
-summary=The car may store every change in memory that wears out. This is not confirmed, but if so, the damage is permanent. Safe is the gentlest.
+choices=safe:Safe, 75 an hour|default:Default, 150 an hour|generous:Generous, 300 an hour|always:Always, up to 2 a second
+summary=The car may store every change in memory that wears out. Not confirmed, but the damage would be permanent. A flash is 4 changes, so with Flash on Change, Safe can run out quickly.
 
 [setting.40]
 key=speed_offset
@@ -371,8 +371,8 @@ show-if=mode=speed
 [setting.42]
 key=report
 type=button
-title=Report
+title=Save Diagnostic Data
 page=advanced
 summary=Writes the settings and the car's readings to this package's log.
-button=Write
+button=Write to Log
 run=bin/report.sh

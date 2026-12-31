@@ -1,41 +1,40 @@
 #!/usr/bin/env python3
-"""Draws pkg/icon.png: a light bulb with a bolt, in front of a gauge from red over amber to green. Needs cairosvg."""
+"""Draws pkg/icon.png: a gauge with 5 steps, the needle at the 4th, and a light bulb lit in that step's color. Gauge, needle and
+bulb share one center. The colors are ones the car's light can show. Needs cairosvg."""
 import math
 from pathlib import Path
 
 import cairosvg
 
-CX, CY, R, W = 256, 270, 188, 46
-STOPS = ((0, (254, 1, 69)), (.5, (255, 195, 88)), (1, (81, 225, 118)))
-FROM, TO = 150, 390      # degrees, clockwise from the right: a gauge open at the bottom
+DARK, STEPS, AT = "#141820", ("#ff6930", "#ffc358", "#51e176", "#19faed", "#10a3fc"), 3
+X, Y, RING, WIDE, GAP = 256, 302, 196, 54, 2.5
+FROM, EACH = 150, 240 / len(STEPS)      # degrees, clockwise from the right
 
 
 def at(deg, r):
-    return CX + r * math.cos(math.radians(deg)), CY + r * math.sin(math.radians(deg))
+    return X + r * math.cos(math.radians(deg)), Y + r * math.sin(math.radians(deg))
 
 
-def color(x):
-    for (a, p), (b, q) in zip(STOPS, STOPS[1:]):
-        if x <= b:
-            return "rgb(%d,%d,%d)" % tuple(round(i + (j - i) * (x - a) / (b - a)) for i, j in zip(p, q))
+def step(i):
+    a = FROM + i * EACH + (GAP if i else 0)
+    b = FROM + (i + 1) * EACH - (GAP if i < len(STEPS) - 1 else 0)
+    return '<path d="M%.1f %.1fA%d %d 0 0 1 %.1f %.1f" stroke="%s" stroke-width="%d" fill="none"/>' % (*at(a, RING), RING, RING, *at(b, RING), STEPS[i], WIDE)
 
 
-def arc(a, b, c, cap="butt"):
-    return '<path d="M%.2f %.2fA%d %d 0 0 1 %.2f %.2f" fill="none" stroke="%s" stroke-width="%d" stroke-linecap="%s"/>' % (*at(a, R), R, R, *at(b, R), c, W, cap)
+def needle(color, edge, length=192, base=18, tip=5):
+    d = FROM + (AT + .5) * EACH
+    (ax, ay), (bx, by), (tx, ty), q = at(d + 90, base), at(d - 90, base), at(d, length), tip / base
+    points = (ax, ay), (tx + (ax - X) * q, ty + (ay - Y) * q), (tx + (bx - X) * q, ty + (by - Y) * q), (bx, by)
+    return '<path d="M%sz" fill="%s" stroke="%s" stroke-width="%d" stroke-linejoin="round"/>' % ("L".join("%.1f %.1f" % p for p in points), color, color, edge)
 
 
-n = 80
-step = (TO - FROM) / n
-gauge = arc(FROM, FROM + 1, color(0), "round") + arc(TO - 1, TO, color(1), "round")
-gauge += "".join(arc(FROM + i * step, min(TO, FROM + (i + 1.3) * step), color((i + .5) / n)) for i in range(n))
 svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<rect width="512" height="512" rx="108" fill="#141820"/>
-{gauge}
-<path d="M256 142c-64 0-110 47-110 106 0 38 19 64 38 85 13 15 20 27 22 43h100c2-16 9-28 22-43 19-21 38-47 38-85 0-59-46-106-110-106z" fill="#fff6dc"/>
-<path d="M272 172L204 270h42l-14 78 74-104h-44z" fill="#141820"/>
-<rect x="206" y="390" width="100" height="22" rx="11" fill="#c3cad6"/>
-<rect x="216" y="420" width="80" height="22" rx="11" fill="#c3cad6"/>
-<rect x="234" y="450" width="44" height="16" rx="8" fill="#c3cad6"/>
-</svg>'''
-out = Path(__file__).parent / "pkg/icon.png"
-cairosvg.svg2png(svg.encode(), write_to=str(out), output_width=192, output_height=192)
+<rect width="512" height="512" rx="108" fill="{DARK}"/>
+{"".join(step(i) for i in range(len(STEPS)))}
+{needle(DARK, 34)}{needle("#fff", 8)}
+<g transform="translate({X} {Y}) scale(.7)">
+<path d="M0-106c-64 0-110 47-110 106 0 38 19 64 38 85 13 15 20 27 22 43H50c2-16 9-28 22-43C91 64 110 38 110 0 110-59 64-106 0-106z" fill="{STEPS[AT]}"/>
+<path d="M16-76L-52 22h42L-24 100 50-4H6z" fill="{DARK}"/>
+<path d="M-46 152H46M-32 182H32" stroke="#c3cad6" stroke-width="22" stroke-linecap="round"/>
+</g></svg>'''
+cairosvg.svg2png(svg.encode(), write_to=str(Path(__file__).parent / "pkg/icon.png"), output_width=192, output_height=192)

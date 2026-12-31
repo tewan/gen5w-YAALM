@@ -166,9 +166,9 @@ public final class AmbientTest {
         d.car.sign = 60;
         for (int i = 0; i < 3600; i++) { d.go(1, 70); d.go(4, 60); }
         System.out.println("  worst case, 5 hours over and back every 5 s: " + d.car.writes + " writes");
-        if (d.car.writes > 60 + 600 + 5) throw new AssertionError("too many");
+        if (d.car.writes > 75 + 750 + 5) throw new AssertionError("too many");
         String[] names = { "safe", "generous", "always" };
-        int[] most = { 30 + 60, 120 + 240, 7200 }, least = { 80, 340, 1400 };
+        int[] most = { 40 + 75, 150 + 300, 7200 }, least = { 105, 430, 1400 };
         for (int i = 0; i < 3; i++) {
             Drive x = new Drive("mode=speed\nspeed_grace=0\nspeed_giveup=never\nchanges=" + names[i] + "\n");
             x.car.sign = 60;
