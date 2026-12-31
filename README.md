@@ -4,10 +4,11 @@
 
 **0.8.0-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
 
-Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small service, set up on its page in NEMESIS Manager.
+Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small
+service, set up on its page in NEMESIS Manager.
 
-**Status: early.** 0.5.0 was driven in one 2022 EV6. The colors of Efficiency lagged behind the number there; 0.5.1 corrects that, tested
-so far only on a PC.
+**Status: alpha.** It works in the one car it has been driven in, a 2022 US EV6: the colors, brightness, posted limit and
+efficiency. Other EV6s, other regions and metric units have only been tested with simulated drives on a PC.
 
 > [!WARNING]
 > **Use at your own risk.** This runs as root on your car's head unit. Install it and set it up only while parked, and never
@@ -47,8 +48,8 @@ so far only on a PC.
 - At a stop the color stays as it is. A sign that goes out counts for 5 more seconds.
 - *No Posted Limit* has a color of its own, or is the same as within range.
 - *Flash on Change*: when the posted limit changes, or only when it gets lower, the light goes off and on twice, in about four
-  seconds. A color that changes meanwhile does so while the light is off. The new limit has to last the response time first. Not at the first limit of a drive, nor when the same one comes back
-  after a gap. Off as installed.
+  seconds. A color that changes meanwhile does so while the light is off. The new limit has to last the response time first. It
+  doesn't flash at the first limit of a drive, nor when the same one comes back after a gap. Off as installed.
 - Speeds are rounded to whole mph or km/h. This can differ from the cluster by one.
 
 **Speed Limit Offset Set in the Car.** With an offset in the car's Driver Assistance settings, the car passes on the posted
@@ -60,13 +61,12 @@ drive well over what would be a posted 5. If it gets it wrong, pick 0, 5 or 10.
 ### Efficiency
 
 - The average is the middle color, and the ends are your percentages from it, to the nearest tenth: 3.8 with 10 % is 3.4 and 4.2.
-- *Follow: This Drive* is worked out from the car's totals of energy and its odometer, from when the car was switched on. If this
-  package starts in the middle of a drive, only what comes after counts. The car also has a number it calls the average of the
-  drive. It isn't known whether that goes along with the drive or belongs to the last one, so it is taken only once it has changed
-  twice on the road. **Status** says which of the two it is.
+- *Follow: This Drive* is worked out from the car's totals of energy and its odometer, from when the car was switched on. In the
+  car it has been driven in, it is mostly within 0.1 mi/kWh of the cluster, which seems to update less often. If this package
+  starts in the middle of a drive, only what comes after counts. The car also has a number it calls the average of the drive. As
+  it may belong to the last drive, it is taken only once it has changed twice on the road. **Status** says which of the two it is.
 - *Follow: Since Recharge* is the average the car keeps itself, as on the cluster.
-- Straight to the right color when you choose the mode, and from then on with
-  the number, at most every 15 seconds.
+- Straight to the right color when you choose the mode, and from then on with the number, at most every 15 seconds.
 - **Use Kilowatch Average**: with [Kilowatch](https://github.com/zpoon/gen5w-kilowatch) installed, the average of all drives in its
   log. The log is only read. Kilowatch doesn't offer it to other apps, so an update of Kilowatch may end this. Then, or with
   under 19 miles logged, your own average counts.
@@ -80,7 +80,8 @@ or how many writes it lasts. So:
 - a color the light already has isn't sent again, also after a restart. One color is one write, once
 - there is no fading by software, which would be many writes. The light is reported to fade by itself with each change
 - there is a limit, whatever happens: *Light Change Limit* on the *Advanced* page. Safe is 40 changes to hand and 75 an hour, Default
-  75 and 150, Generous 150 and 300, and Always up to 2 a second, which is as good as none. Changes you make in the settings always show at once
+  75 and 150, Generous 150 and 300, and Always up to 2 a second, which is as good as none. Changes you make in the settings
+  always show at once
 - a flash is 4 changes. Without room for them under that limit there is none, which comes soonest with Safe
 - the state is kept in memory, not on the head unit's storage
 
@@ -95,7 +96,7 @@ are not carried over.
 
 **Remove:** uninstall it in NEMESIS. The car's own light comes back.
 
-## First test in the car
+## To check that it works in your car
 
 1. *Color*, one color far from your own. **Status** should say `The light confirms its color` after 5 seconds.
 2. *Off*: your own color, and the drive mode color if you had it on.
