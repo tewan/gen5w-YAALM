@@ -286,6 +286,13 @@ final class RealCar implements Car {
         return v >= 0 && v <= 400 ? v : -1;
     }
 
+    private DriveModeListener driveMode;
+
+    @Override public int driveMode() {
+        if (driveMode == null) driveMode = new DriveModeListener();
+        return driveMode.mode();
+    }
+
     @Override public int sign() { return sign.number(); }
 
     private static final String USM = "com.hkmc.micom.usm", USM_IF = "com.hkmc.usm.IUSMService";
@@ -358,7 +365,7 @@ final class RealCar implements Car {
         return "speed " + speed() + " km/h, sign " + sign() + ", offset code " + offsetCode() + offsetWrong + ", miles " + miles()
                 + ", ready " + ready() + ", odometer known " + (odometerKm() > 0) + ", energy " + java.util.Arrays.toString(e) + "\ncluster average " + hev.read("AVG_FCI") + " unit " + hev.read("AVG_FCU") + " digit " + hev.read("AVG_FCL_DIGIT")
                 + ", drive " + hev.read("AVG_FCL_DRIVE_INFO") + " digit " + hev.read("DRIVE_INFO_DIGIT") + " reset " + hev.read("AVG_FCL_DRIVE_INFO_RESET")
-                + ", battery " + hev.read("XEV_BATPWRSUM_KWH") + ", term " + hev.read("TERM_AVG_FCI") + "\nproduct " + product() + ", lower light: " + lowerSaid + "\nsign frame " + sign.frame();
+                + ", battery " + hev.read("XEV_BATPWRSUM_KWH") + ", term " + hev.read("TERM_AVG_FCI") + "\nproduct " + product() + ", drive mode " + (driveMode == null ? "not asked" : driveMode.told()) + ", lower light: " + lowerSaid + "\nsign frame " + sign.frame();
     }
 
     @Override public String kilowatchLog() { return read(new File(Kilowatch.LOG)); }

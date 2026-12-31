@@ -30,7 +30,7 @@ def slider(title, key, lo, hi, default, unit, show, summary=None, step=1):
 
 ON, S, E, MPH = "mode!=off", "mode=speed", "mode=efficiency", "mph or km/h"
 add("choice", "Mode", "mode", choices="off:Off|static:Color|speed:Speed Limit|efficiency:Efficiency", default="off",
-    summary="Off gives the car its own light back.")
+    summary="Off gives the car its own light back. Advanced can change the mode with the drive mode.")
 add("choice", "Units", "units", ON, choices="car:Same as the car|mi:Miles|km:Metric", default="car")
 C = "mode=static"
 add("choice", "Color", "static_kind", C, choices="one:One color|start:Random on start|day:Color of the day|timer:Random on a timer", default="one",
@@ -100,6 +100,10 @@ add("slider", "Response Time", "speed_response", S, page="advanced", min=1, max=
     summary="Before every color change but the one for over the limit, which has the Grace Period.")
 add("choice", "Car Brand", "brand", page="advanced", choices="auto:Automatic|kia:Kia|hyundai:Hyundai", default="auto",
     summary="Kia and Hyundai lights take different colors. Pick one if the color does not change.")
+add("checkbox", "Change by Drive Mode", "drive_on", page="advanced", default=0,
+    summary="Each drive mode uses the mode picked here. The Mode on the main page then counts for other drive modes, and shows whose settings you see.")
+for name, key, default in (("Eco", "drive_eco", "efficiency"), ("Normal", "drive_normal", "speed"), ("Sport", "drive_sport", "speed"), ("Snow", "drive_snow", "efficiency")):
+    add("choice", name, key, "drive_on=1", page="advanced", default=default, choices="efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off")
 add("button", "Save Diagnostic Data", "report", page="advanced", summary="Writes the settings and the car's readings to this package's log.", button="Write to Log", run="bin/report.sh")
 
 p = Path(__file__).parent / "pkg/NEMESIS.data"

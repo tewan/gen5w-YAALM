@@ -2,13 +2,13 @@
 
 # gen5w-YAALM
 
-**0.9.0, a test version for Hyundais**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6, and now to be tried on Hyundais
+**0.10.0, a test version**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6, and now to be tried on Hyundais
 
 Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small
 service, set up on its page in NEMESIS Manager.
 
 **Status: test version.** 0.8.0 works in the one car it has been driven in, a 2022 US EV6. The Hyundai colors and the lower light
-of the Ioniq 6 are new here and **have not been tried in any car**, only with a pretend one on a PC. For an EV6, take the release.
+of the Ioniq 6, and *Change by Drive Mode*, are new here and **have not been tried in any car**, only with a pretend one on a PC. For an EV6, take the release.
 
 > [!WARNING]
 > **Use at your own risk.** This runs as root on your car's head unit. Install it and set it up only while parked, and never
@@ -58,6 +58,16 @@ Diagnostic Data**. For a Hyundai, these help the most:
 
 **Brightness** can be set for all modes, 1 to 10, with *Dimmed in Dark* left to the car. Otherwise the car's own stays.
 **Units** are those the car shows, or miles or metric.
+
+### Change by Drive Mode
+
+On the *Advanced* page, off as installed. Each drive mode then has a mode of its own: Eco and Snow *Efficiency*, Normal and Sport
+*Speed Limit*, until you pick others.
+
+- The *Mode* on the main page then counts for other drive modes, such as GT, and shows whose settings you see. *Off* there is off.
+- A drive mode has to be kept for 2 seconds, so that going through them with the button changes nothing in between.
+- With the car off, it stays as it was. A random color stays the same for the drive, also after another mode in between.
+- The drive mode is only listened for. Nothing is sent to the car for it.
 
 ### Color
 
@@ -123,7 +133,7 @@ It was called gen5w-Simple-Ambient up to 0.2.0. NEMESIS takes this for another p
 are not carried over.
 
 1. Uninstall any other lighting package first (Ambient+, Light Vibes, Light Studio, Synesthesia). NEMESIS 1.18.0 or later is needed.
-2. Unzip `gen5w-yaalm-0.9.0-hyundai-test.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
+2. Unzip `gen5w-yaalm-0.10.0-test.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
 3. Parked, plug it in and confirm. Then open **gen5w-YAALM** in NEMESIS Manager and pick a mode.
 
 **Remove:** uninstall it in NEMESIS. The car's own light comes back.
@@ -155,4 +165,6 @@ GPL-3.0-or-later ([LICENSE](LICENSE)).
   Hyundais.
 - [Kilowatch](https://github.com/zpoon/gen5w-kilowatch) (AGPL-3.0): what the car's energy readings mean. None of its code is used.
 - [ccNC](https://github.com/JacobPantuso/ccnc-gen5w) (MIT): the name of the car's offset setting.
+- [egmp-aa-ev-feat](https://github.com/willemcvu/egmp-aa-ev-feat) and [hu-gauges](https://github.com/nathanflippi-rgb/nemesis-hu-apps):
+  how the drive mode can be heard, and its numbers. None of their code is used.
 - [luce](https://github.com/LocalPaperAI/luce): the finding that the light fades by itself.

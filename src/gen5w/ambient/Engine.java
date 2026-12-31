@@ -44,13 +44,16 @@ final class Engine {
     void settings(Settings n) {
         if (n.text.equals(s.text) && !mode.isEmpty()) return;
         boolean began = mode.isEmpty();
+        if (!n.mode().equals(picked)) {
+            picked = n.mode();
+            car.log("mode: " + picked);
+        }
         s = n;
-        if (!n.mode().equals(mode)) {
-            mode = n.mode();
-            speed = new SpeedMode();
+        if (!n.on("drive_on", false)) driveMode.stop();
+        String to = n.on("drive_on", false) ? driveMode.mode(n) : n.mode();
+        if (!to.equals(mode)) {
+            begin(to);
             color = new ColorMode(System.nanoTime());
-            limit = 0;
-            car.log("mode: " + mode);
         }
         averageAt = 0;
         pageAt = 0;
@@ -64,7 +67,19 @@ final class Engine {
         fresh = true;       // the owner is choosing: shown at once
     }
 
-    String status() { return status + (light.isEmpty() ? "" : " " + light) + " Light changes since start: " + budget.used + "."; }
+    private final DriveMode driveMode = new DriveMode();
+    private String picked = "";      // the mode the owner picked; mode is the one that counts now
+
+    private void begin(String to) {
+        mode = to;
+        speed = new SpeedMode();
+        limit = 0;
+        speed.read(s);
+        eff.read(s);
+        flash.forget();
+    }
+
+    String status() { return (s.on("drive_on", false) && !picked.equals("off") ? driveMode.name() + ": " : "") + status + (light.isEmpty() ? "" : " " + light) + " Light changes since start: " + budget.used + "."; }
 
     /** the drive so far, a line a minute, for the diagnostics. Kept in memory */
     final java.util.List<String> notes = new java.util.ArrayList<String>();
@@ -79,8 +94,14 @@ final class Engine {
     boolean quick() { return mode.equals("speed") || flash.on(); }
 
     void tick(long now) throws Exception {
-        boolean efficiency = mode.equals("efficiency"), driving = mode.equals("speed");
         int ready = car.ready();
+        if (s.on("drive_on", false) && !picked.equals("off")) {
+            driveMode.update(now, car.driveMode(), ready);
+            if (!ours && driveMode.waiting(now)) { status = "Waiting for the car to say it."; return; }
+            String to = driveMode.mode(s);
+            if (!to.equals(mode)) begin(to);
+        }
+        boolean efficiency = mode.equals("efficiency"), driving = mode.equals("speed");
         if (wasReady == 0 && ready == 1) {      // switched on again
             eff.newDrive();
             drive.newDrive();
@@ -100,7 +121,7 @@ final class Engine {
                 if (notes.size() > 240) notes.remove(0);
             }
         }
-        if (efficiency) levels(now);
+        if (efficiency || picked.equals("efficiency")) levels(now);
         page(now);
         if (flash.on() && !driving && !mode.equals("static")) endFlash();
         if (!mode.equals("static") && !driving && !efficiency) {
@@ -121,7 +142,7 @@ final class Engine {
             want = colorNow(now, ready);
         } else if (driving) {
             int z = speedZone(now, ready), within = s.color("speed_color_within", WHITE);
-            want = z == SpeedMode.LOW ? s.color("speed_color_low", BLUE) : z == SpeedMode.OVER ? s.color("speed_color_over", RED)
+            want = z == SpeedMode.UNDECIDED ? -1 : z == SpeedMode.LOW ? s.color("speed_color_low", BLUE) : z == SpeedMode.OVER ? s.color("speed_color_over", RED)
                     : z == SpeedMode.NONE && !s.on("speed_none_same", true) ? s.color("speed_color_none", VIOLET) : within;
             if (z == SpeedMode.OVER) needs = 2;         // never over without the change back
         } else want = efficiencyColor(now, ready);
@@ -291,7 +312,7 @@ final class Engine {
         ours = true;
         tries = 0;
         color.from(now);
-        if (mode.equals("static")) {        // after an update the light is the owner's again: then what was noted for this start
+        if (mode.equals("static") && color.color() < 0) {        // after an update the light is the owner's again: then what was noted for this start
             int was = shown < 0 ? -1 : paint.find(shown);
             color.begin(was);
             if (color.color() < 0 && color.onStart()) color.begin(s.color("start_text", -1));
@@ -361,7 +382,7 @@ final class Engine {
         String unit = km ? " km/h" : " mph";
         status = v < 0 ? "No speed from the car." : "Speed " + v + unit + ", posted " + (limit > 0 ? limit + unit : "none") + ", car's offset " + (off < 0 ? "not known yet" : off) + ": "
                 + (speed.ignoring() ? "over for so long that the limit is ignored." : z == SpeedMode.OVER ? "over." : z == SpeedMode.LOW ? "below."
-                : z == SpeedMode.NONE ? "no posted limit." : "within range.");
+                : z == SpeedMode.NONE ? "no posted limit." : z == SpeedMode.UNDECIDED ? "one moment." : "within range.");
         return z;
     }
 
@@ -400,14 +421,17 @@ final class Engine {
         }
         String view = "", text = "", key = null;
         boolean km = kilometers();
-        if (mode.equals("efficiency")) {
+        // the page shows the settings of the mode that was picked, whatever the drive mode makes of it
+        if (picked.equals("efficiency")) {
             boolean wanted = s.on("eff_kilowatch", false), have = !Double.isNaN(average);
             view = have ? "kilowatch" : km ? "km" : "mi";
             key = "eff_text";
             text = levels.text() + (have ? ". From Kilowatch" : wanted ? ". Kilowatch has no average yet, so yours counts" : "");
-        } else if (mode.equals("speed")) {
+        } else if (picked.equals("speed")) {
             int p = km ? 100 : 60;
             String set = s.get("speed_offset", "auto");
+            SpeedMode speed = new SpeedMode();
+            speed.read(s);
             speed.over = over(set.equals("auto") ? offset.value : (int) s.number("speed_offset", 0), car.miles() == 0, km);
             key = "speed_text";
             text = "Posted " + p + ": below at " + (p - speed.under - 1) + " or less, within " + (p - speed.under) + " to " + (p + speed.over) + ", over at "

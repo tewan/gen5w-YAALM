@@ -40,6 +40,8 @@ public final class AmbientTest {
             low[2] = (rgb >> 16 & 255) + m; low[3] = (rgb >> 8 & 255) + m; low[4] = (rgb & 255) + m;
             return 2;
         }
+        int driven = -1;
+        public int driveMode() { return driven; }
         public String product() { return product; }
         public int[] lower() { return low == null || lowerFrom-- > 0 ? null : low.clone(); }
         public int takeLower(int[] now) { int n = 0; if (now[1] == 2) { low[1] = 1; n++; } if (now[0] != 1) { low[0] = 1; n++; } two = true; writes += n; lowerCalls++; return n; }
@@ -420,6 +422,58 @@ public final class AmbientTest {
         is("white is the car's own preset", hex(d.car.shows), "1e5f2fa");
     }
 
+    static void driveModes() throws Exception {
+        String s = "mode=static\nstatic_kind=start\ndrive_on=1\neff_average=3.8\nspeed_none_same=0\n";
+        int green = 0x51e176;
+        Drive d = new Drive(s);
+        d.car.sign = 60; d.car.driven = DriveMode.ECO;
+        d.go(600, 62, 5.0);
+        is("Eco: efficiency", hex(d.car.shows), hex(green));
+        is("it says so", d.e.status().startsWith("Eco: 5.0 mi/kWh"), true);
+        is("nothing else before it", d.car.sent.size() <= 2, true);
+        int w = d.car.writes;
+        d.car.driven = DriveMode.NORMAL; d.go(1, 62, 5.0); d.car.driven = DriveMode.SPORT; d.go(1, 62, 5.0); d.car.driven = DriveMode.SNOW; d.go(1, 62, 5.0); d.car.driven = DriveMode.ECO; d.go(20, 62, 5.0);
+        is("through all of them and back: nothing", d.car.writes, w);
+        d.car.driven = DriveMode.NORMAL; d.go(6, 62, 5.0);
+        is("Normal: speed", hex(d.car.shows) + (d.car.writes - w), hex(WHITE) + 1);
+        d.car.driven = DriveMode.ECO; d.go(20, 62, 5.0); w = d.car.writes;
+        d.car.driven = DriveMode.SPORT; d.go(6, 40, 5.0);
+        is("Sport, below: straight there", hex(d.car.shows) + (d.car.writes - w), hex(BLUE) + 1);
+        d.go(20, 70, 5.0);
+        is("Sport, over", hex(d.car.shows), hex(RED));
+        d.car.driven = DriveMode.SNOW; d.go(6, 62, 5.0);
+        is("Snow: efficiency", hex(d.car.shows), hex(green));
+        d.car.driven = 7; d.go(6, 62, 5.0);
+        int random = d.car.shows;
+        is("another, such as GT: the one picked", d.e.status().startsWith("Another drive mode: A random color"), true);
+        d.car.driven = DriveMode.NORMAL; d.go(6, 62, 5.0); d.car.driven = 7; d.go(6, 62, 5.0);
+        is("the same random color as before on this drive", hex(d.car.shows), hex(random));
+        w = d.car.writes;
+        d.car.ready = 0; d.car.driven = DriveMode.NORMAL; d.go(20, 0, 5.0);
+        is("with the car off it stays", d.car.writes, w);
+
+        d = new Drive(s + "drive_eco=off\ndrive_sport=static\n");
+        d.car.sign = 60; d.car.driven = DriveMode.ECO; d.go(20, 62);
+        is("Eco off: the owner's", d.car.writes, 0);
+        d.car.driven = DriveMode.SPORT; d.go(6, 62); random = d.car.shows;
+        is("Sport: a color", random != OWNER, true);
+        d.car.driven = DriveMode.ECO; d.go(6, 62);
+        is("Eco: the owner's again", hex(d.car.shows) + d.car.drive, hex(OWNER) + "2");
+        d.car.driven = DriveMode.SPORT; d.go(6, 62);
+        is("Sport: the same color", hex(d.car.shows), hex(random));
+        d.e.settings(new Settings(s.replace("mode=static", "mode=off"))); d.go(6, 62);
+        is("Off is off, whatever is driven", hex(d.car.shows) + d.car.kept, hex(OWNER) + "null");
+
+        d = new Drive("mode=speed\nspeed_none_same=0\ndrive_on=1\n");       // a car that never says it
+        d.car.sign = 60; d.go(5, 62); is("waits a little", d.car.writes, 0);
+        d.go(20, 62); is("then the one picked", hex(d.car.shows), hex(WHITE));
+        d = new Drive("mode=efficiency\neff_average=3.8\ndrive_on=1\n");
+        d.car.driven = DriveMode.NORMAL; d.go(30, 62);
+        is("the page has the rows of the one picked", d.car.rows.get("view") + (d.car.rows.get("eff_text") != null), "mitrue");
+        d = new Drive("mode=speed\n"); d.car.driven = DriveMode.ECO; d.car.sign = 60; d.go(30, 62);
+        is("not turned on: no matter", hex(d.car.shows) + d.e.status().startsWith("Speed 62"), hex(WHITE) + "true");
+    }
+
     static void modes() throws Exception {
         Drive d = new Drive("mode=off\n");
         d.go(600, 60);
@@ -589,7 +643,7 @@ public final class AmbientTest {
     }
 
     public static void main(String[] a) throws Exception {
-        wheel(); speed(); flash(); brightness(); colors(); brands(); modes(); efficiency();
+        wheel(); speed(); flash(); brightness(); colors(); brands(); driveModes(); modes(); efficiency();
         System.out.println(checks + " checks passed");
     }
 }

@@ -4,9 +4,9 @@ version=1.2
 id=yaalm
 name=gen5w-YAALM
 type=service
-package-version=0.9.0
+package-version=0.10.0
 favicon=icon.png
-changelog="Test version: Hyundai colors, both lights of the Ioniq 6"
+changelog="Test version: mode by drive mode, Hyundai, Ioniq 6 lights"
 short-desc="Yet Another Ambient Light Mod: color, speed limit, efficiency"
 detailed-desc="Three calm modes for the ambient light: one color, three colors by the posted speed limit, or 3 to 7 by your efficiency. Changes the light as rarely as it can. Alpha version, at your own risk."
 os="CVEV.*"
@@ -29,7 +29,7 @@ type=choice
 title=Mode
 choices=off:Off|static:Color|speed:Speed Limit|efficiency:Efficiency
 default=off
-summary=Off gives the car its own light back.
+summary=Off gives the car its own light back. Advanced can change the mode with the drive mode.
 
 [setting.1]
 key=units
@@ -425,6 +425,50 @@ default=auto
 summary=Kia and Hyundai lights take different colors. Pick one if the color does not change.
 
 [setting.49]
+key=drive_on
+type=checkbox
+title=Change by Drive Mode
+page=advanced
+default=0
+summary=Each drive mode uses the mode picked here. The Mode on the main page then counts for other drive modes, and shows whose settings you see.
+
+[setting.50]
+key=drive_eco
+type=choice
+title=Eco
+page=advanced
+default=efficiency
+choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
+show-if=drive_on=1
+
+[setting.51]
+key=drive_normal
+type=choice
+title=Normal
+page=advanced
+default=speed
+choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
+show-if=drive_on=1
+
+[setting.52]
+key=drive_sport
+type=choice
+title=Sport
+page=advanced
+default=speed
+choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
+show-if=drive_on=1
+
+[setting.53]
+key=drive_snow
+type=choice
+title=Snow
+page=advanced
+default=efficiency
+choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
+show-if=drive_on=1
+
+[setting.54]
 key=report
 type=button
 title=Save Diagnostic Data
