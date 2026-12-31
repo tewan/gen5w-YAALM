@@ -4,9 +4,9 @@ version=1.2
 id=yaalm
 name=gen5w-YAALM
 type=service
-package-version=0.5.1
+package-version=0.6.0
 favicon=icon.png
-changelog="Efficiency colors follow the number without delay"
+changelog="New icon, an Advanced page and a choice of light change limit"
 short-desc="Yet Another Ambient Light Mod: static, speed limit, efficiency"
 detailed-desc="Three calm modes for the EV6's ambient light: one color, three colors by the posted speed limit, or 3 to 7 by your efficiency. Changes the light as rarely as it can. Alpha version, at your own risk."
 os="CVEV.*"
@@ -136,15 +136,6 @@ summary=Filled in a moment after a change.
 show-if=mode=speed
 
 [setting.14]
-key=speed_offset
-type=choice
-title=Speed Limit Offset Set in the Car
-choices=auto:Automatic|0:0|5:5 over|10:10 over
-default=auto
-summary=The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.
-show-if=mode=speed
-
-[setting.15]
 key=speed_flash
 type=choice
 title=Flash on Change
@@ -153,12 +144,12 @@ default=off
 summary=When the posted limit changes, the light goes off and on twice, in 4 seconds. Each time is 4 more light changes, and possibly more wear.
 show-if=mode=speed
 
-[setting.16]
+[setting.15]
 type=heading
 title=Delays
 show-if=mode=speed
 
-[setting.17]
+[setting.16]
 key=speed_grace
 type=slider
 title=Grace Period
@@ -170,19 +161,7 @@ unit=seconds
 default=5
 show-if=mode=speed
 
-[setting.18]
-key=speed_response
-type=slider
-title=Response Time
-summary=For every other change.
-min=1
-max=10
-step=1
-unit=seconds
-default=1
-show-if=mode=speed
-
-[setting.19]
+[setting.17]
 key=speed_giveup
 type=choice
 title=Ignore the Limit After
@@ -191,12 +170,12 @@ default=60
 summary=Over for this long, the posted limit is taken to be wrong: within range, until you slow down to the upper limit.
 show-if=mode=speed
 
-[setting.20]
+[setting.18]
 type=heading
 title=Colors
 show-if=mode=efficiency
 
-[setting.21]
+[setting.19]
 key=eff_color_low
 type=color
 title=Inefficient
@@ -204,7 +183,7 @@ choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc3
 default=#fe0145
 show-if=mode=efficiency
 
-[setting.22]
+[setting.20]
 key=eff_color_mid
 type=color
 title=Average
@@ -212,7 +191,7 @@ choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc3
 default=#ffc358
 show-if=mode=efficiency
 
-[setting.23]
+[setting.21]
 key=eff_color_high
 type=color
 title=Efficient
@@ -220,7 +199,7 @@ choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc3
 default=#51e176
 show-if=mode=efficiency
 
-[setting.24]
+[setting.22]
 key=eff_steps
 type=choice
 title=Color Steps
@@ -229,12 +208,12 @@ default=5
 summary=More steps mean more light changes, and possibly more wear.
 show-if=mode=efficiency
 
-[setting.25]
+[setting.23]
 type=heading
 title=Efficiency Levels
 show-if=mode=efficiency
 
-[setting.26]
+[setting.24]
 key=eff_kilowatch
 type=checkbox
 title=Use Kilowatch Average
@@ -242,11 +221,11 @@ default=0
 summary=The average of all drives in Kilowatch's log.
 show-if=mode=efficiency
 
-[setting.27]
+[setting.25]
 key=view
 type=hidden
 
-[setting.28]
+[setting.26]
 key=eff_average
 type=number
 title=Your Average Efficiency
@@ -257,7 +236,7 @@ unit=mi/kWh
 default=3.8
 show-if=view=mi
 
-[setting.29]
+[setting.27]
 key=eff_average_km
 type=number
 title=Your Average Efficiency
@@ -268,7 +247,7 @@ unit=kWh/100 km
 default=16.4
 show-if=view=km
 
-[setting.30]
+[setting.28]
 key=eff_follow
 type=choice
 title=Follow
@@ -277,14 +256,14 @@ default=drive
 summary=Since Recharge is the average the car keeps itself. This Drive starts when the car is switched on.
 show-if=mode=efficiency
 
-[setting.31]
+[setting.29]
 key=eff_text
 type=info
 title=Levels
 summary=Filled in a moment after a change.
 show-if=mode=efficiency
 
-[setting.32]
+[setting.30]
 key=eff_worse
 type=slider
 title=Inefficient
@@ -296,7 +275,7 @@ unit=%
 default=10
 show-if=mode=efficiency
 
-[setting.33]
+[setting.31]
 key=eff_better
 type=slider
 title=Efficient
@@ -308,12 +287,12 @@ unit=%
 default=10
 show-if=mode=efficiency
 
-[setting.34]
+[setting.32]
 type=heading
 title=Brightness
 show-if=mode!=off
 
-[setting.35]
+[setting.33]
 key=bright_set
 type=checkbox
 title=Set Brightness
@@ -321,7 +300,7 @@ default=0
 summary=Off keeps the brightness set in the car.
 show-if=mode!=off
 
-[setting.36]
+[setting.34]
 key=bright
 type=slider
 title=Brightness
@@ -331,7 +310,7 @@ step=1
 default=7
 show-if=bright_set=1
 
-[setting.37]
+[setting.35]
 key=bright_dim
 type=checkbox
 title=Dimmed in Dark
@@ -339,11 +318,11 @@ default=1
 summary=Lets the car dim the light when it is dark outside.
 show-if=bright_set=1
 
-[setting.38]
+[setting.36]
 type=heading
-title=Help
+title=More
 
-[setting.39]
+[setting.37]
 key=show
 type=button
 title=Status
@@ -351,10 +330,49 @@ summary=What the light follows right now.
 button=Show
 run=bin/status.sh
 
+[setting.38]
+key=advanced
+type=page
+title=Advanced
+summary=Light change limit, fine tuning and the report.
+
+[setting.39]
+key=changes
+type=choice
+title=Light Change Limit
+page=advanced
+default=default
+choices=safe:Safe, 60 an hour|default:Default, 120 an hour|generous:Generous, 240 an hour|always:Always, up to 2 a second
+summary=The car may store every change in memory that wears out. This is not confirmed, but if so, the damage is permanent. Safe is the gentlest.
+
 [setting.40]
+key=speed_offset
+type=choice
+title=Speed Limit Offset Set in the Car
+page=advanced
+choices=auto:Automatic|0:0|5:5 over|10:10 over
+default=auto
+summary=The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.
+show-if=mode=speed
+
+[setting.41]
+key=speed_response
+type=slider
+title=Response Time
+page=advanced
+min=1
+max=10
+step=1
+unit=seconds
+default=1
+summary=Before every color change but the one for over the limit, which has the Grace Period.
+show-if=mode=speed
+
+[setting.42]
 key=report
 type=button
 title=Report
+page=advanced
 summary=Writes the settings and the car's readings to this package's log.
 button=Write
 run=bin/report.sh

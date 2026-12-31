@@ -2,7 +2,7 @@
 
 # gen5w-YAALM
 
-**0.5.1-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
+**0.6.0-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
 
 Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small service, set up on its page in NEMESIS Manager.
 
@@ -67,7 +67,8 @@ or how many writes it lasts. So:
 
 - a color the light already has isn't sent again, also after a restart. Static is one write, once
 - there is no fading by software, which would be many writes. The light is reported to fade by itself with each change
-- at most 60 changes at once and 120 an hour after that, whatever happens. Changes you make in the settings always show at once
+- there is a limit, whatever happens: *Light Change Limit* on the *Advanced* page. Safe is 30 changes to hand and 60 an hour, Default
+  60 and 120, Generous 120 and 240, and Always up to 2 a second, which is as good as none. Changes you make in the settings always show at once
 - a flash is 4 changes. Without room for them under that limit there is none
 - the state is kept in memory, not on the head unit's storage
 
@@ -77,7 +78,7 @@ It was called gen5w-Simple-Ambient up to 0.2.0. NEMESIS takes this for another p
 are not carried over.
 
 1. Uninstall any other lighting package first (Ambient+, Light Vibes, Light Studio, Synesthesia). NEMESIS 1.18.0 or later is needed.
-2. Unzip `gen5w-yaalm-0.5.1-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
+2. Unzip `gen5w-yaalm-0.6.0-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
 3. Parked, plug it in and confirm. Then open **gen5w-YAALM** in NEMESIS Manager and pick a mode.
 
 **Remove:** uninstall it in NEMESIS. The car's own light comes back.
@@ -91,12 +92,12 @@ are not carried over.
 4. *Efficiency*: **Status** should show about the same number as the cluster, both for *This Drive* and *Since Recharge*.
 5. *Set Brightness*, then untick it: the car's own comes back.
 
-If something is off, press **Report** and open an issue with the log (Manager, Logs, `ambient`).
+If something is off, press **Report** on the *Advanced* page and open an issue with the log (Manager, Logs, `ambient`).
 
 ## Build
 
 `./build.sh` on Ubuntu 24.04; what it needs is at its top. It runs the simulated drives first.
-The settings page is written by `settings.py`.
+The settings page is written by `settings.py`, the icon by `icon.py`.
 
 ## License and thanks
 

@@ -44,6 +44,7 @@ final class Engine {
         flash.forget();
         speed.read(n);
         eff.read(n);
+        budget.read(n);
         fresh = true;       // the owner is choosing: shown at once
     }
 

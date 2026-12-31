@@ -46,13 +46,10 @@ add("checkbox", "Upper Limit: Match the Car's Offset", "speed_over_match", S, de
     summary="The Highway Driving Assist offset set in the car is the upper limit. Until it is known, your own counts.")
 slider("Upper Limit", "speed_over", 0, 40, 5, MPH, "speed_over_match=0", "More than this much above the posted limit is over.")
 add("info", "Range", "speed_text", S, summary="Filled in a moment after a change.")
-add("choice", "Speed Limit Offset Set in the Car", "speed_offset", S, choices="auto:Automatic|0:0|5:5 over|10:10 over", default="auto",
-    summary="The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.")
 add("choice", "Flash on Change", "speed_flash", S, choices="off:Off|lower:When Lower|always:Always", default="off",
     summary="When the posted limit changes, the light goes off and on twice, in 4 seconds. Each time is 4 more light changes, and possibly more wear.")
 add("heading", "Delays", show=S)
 slider("Grace Period", "speed_grace", 0, 15, 5, "seconds", S, "How long you can be over before the color changes.")
-slider("Response Time", "speed_response", 1, 10, 1, "seconds", S, "For every other change.")
 add("choice", "Ignore the Limit After", "speed_giveup", S, choices="30:30 seconds|60:1 minute|120:2 minutes|300:5 minutes|never:Never", default=60,
     summary="Over for this long, the posted limit is taken to be wrong: within range, until you slow down to the upper limit.")
 
@@ -78,9 +75,17 @@ add("checkbox", "Set Brightness", "bright_set", ON, default=0, summary="Off keep
 slider("Brightness", "bright", 1, 10, 7, None, "bright_set=1")
 add("checkbox", "Dimmed in Dark", "bright_dim", "bright_set=1", default=1, summary="Lets the car dim the light when it is dark outside.")
 
-add("heading", "Help")
+add("heading", "More")
 add("button", "Status", "show", summary="What the light follows right now.", button="Show", run="bin/status.sh")
-add("button", "Report", "report", summary="Writes the settings and the car's readings to this package's log.", button="Write", run="bin/report.sh")
+add("page", "Advanced", "advanced", summary="Light change limit, fine tuning and the report.")
+add("choice", "Light Change Limit", "changes", page="advanced", default="default",
+    choices="safe:Safe, 60 an hour|default:Default, 120 an hour|generous:Generous, 240 an hour|always:Always, up to 2 a second",
+    summary="The car may store every change in memory that wears out. This is not confirmed, but if so, the damage is permanent. Safe is the gentlest.")
+add("choice", "Speed Limit Offset Set in the Car", "speed_offset", S, page="advanced", choices="auto:Automatic|0:0|5:5 over|10:10 over", default="auto",
+    summary="The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.")
+add("slider", "Response Time", "speed_response", S, page="advanced", min=1, max=10, step=1, unit="seconds", default=1,
+    summary="Before every color change but the one for over the limit, which has the Grace Period.")
+add("button", "Report", "report", page="advanced", summary="Writes the settings and the car's readings to this package's log.", button="Write", run="bin/report.sh")
 
 p = Path(__file__).parent / "pkg/NEMESIS.data"
 p.write_text(p.read_text().split("# settings\n")[0] + "# settings\n" + "\n".join(out))
