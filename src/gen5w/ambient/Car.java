@@ -30,6 +30,8 @@ interface Car {
     double odometerKm();
     /** the average efficiency the cluster shows, in mi/kWh; NaN for none */
     double clusterAverage();
+    /** what the car calls the average of the drive, in mi/kWh; NaN for none. See DriveAverage */
+    double driveAverage();
     /** see EfficiencyMode.add */
     int[] energy();
     String kilowatchLog();

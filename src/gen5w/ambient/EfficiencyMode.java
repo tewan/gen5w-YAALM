@@ -22,6 +22,9 @@ final class EfficiencyMode {
     private Levels levels = new Levels(false, 3.8, 10, 10);
     int steps = 5;
 
+    /** the motors have used no more than this (Wh): the car has hardly moved since it was switched on */
+    static final int HARDLY_MOVED = 60;
+
     private double from, km, wh;        // since the drive began, or since this was started in the middle of it
     private boolean stuck;
     private int[] was;
@@ -55,7 +58,9 @@ final class EfficiencyMode {
         was = e.clone();
         if (first) {
             from = odoKm;
-            wh = 0;
+            // the car was on before the head unit was up: what it has used until then belongs to the drive
+            int motors = (short) e[0] + (short) e[1];
+            wh = Math.abs(motors) <= HARDLY_MOVED ? motors + e[2] + e[3] + e[4] : 0;
             stuck = false;
         } else wh += d;
         km = odoKm;
@@ -63,6 +68,9 @@ final class EfficiencyMode {
 
     /** the car was switched on: a new drive */
     void newDrive() { was = null; km = from = 0; }
+
+    /** for the diagnostics: km and Wh so far */
+    String counted() { return String.format(java.util.Locale.US, "%.1f km, %.0f Wh", km - from, wh); }
 
     /** mi/kWh of this drive, or NaN for not known yet */
     double now() {

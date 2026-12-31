@@ -35,7 +35,12 @@ public final class Main {
                 if (there) engine.tick(SystemClock.elapsedRealtime());
                 String now = engine.status();
                 if (!now.equals(told)) RealCar.write(new File(RUN, "status"), told = now, false);
-                if (n % 20 == 0) RealCar.write(new File(RUN, "raw"), car.raw(), false);
+                if (n % 20 == 0) {
+                    RealCar.write(new File(RUN, "raw"), car.raw(), false);
+                    StringBuilder b = new StringBuilder();
+                    for (String l : engine.notes) b.append(l).append('\n');
+                    RealCar.write(new File(RUN, "drive"), b.toString(), false);
+                }
                 failed = "";
             } catch (Exception e) {
                 String f = String.valueOf(e);

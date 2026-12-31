@@ -23,6 +23,7 @@ final class ColorMode {
     private boolean wide;           // enough different ones to leave out those nearly the same
     private int now = -1;
     private long pickedAt, everyMs;
+    private int slot = -1;          // which stretch of the day it is, for a timer that goes by the clock
     private boolean due, known;     // a new one is due; whether this start of the car is a new one is known
 
     ColorMode(long seed) { random = new Random(seed); }
@@ -86,15 +87,20 @@ final class ColorMode {
 
     /**
      * The color, -1 for none to say yet. t: a clock that only goes on; wall: the head unit's; ready as in Car; used: Wh by climate
-     * and electronics on this drive, -1 not known
+     * and electronics on this drive, -1 not known; clock: the timer changes at the full hour, quarter and so on, so that a change
+     * on the hour falls together with the flash
      */
-    int update(long t, long wall, int ready, int used) {
+    int update(long t, long wall, int ready, int used, boolean clock) {
         if (kind.equals("one")) return now;
         if (!known && ready != 0 && (used >= 0 || t - pickedAt > 60000)) {      // this program began with the car on already
             known = true;
             if (kind.equals("day") || kind.equals("start") && (now < 0 || used >= 0 && used <= JUST_ON)) due = true;
         }
-        if (kind.equals("timer") && (now < 0 || ready != 0 && t - pickedAt >= everyMs)) due = true;
+        if (kind.equals("timer")) {
+            int at = clock ? slot(wall) : -1;
+            if (now < 0 || ready != 0 && (clock ? slot >= 0 && at != slot : t - pickedAt >= everyMs)) due = true;
+            if (ready != 0 || !clock) slot = at;
+        }
         if (!due) return now;
         if (kind.equals("day")) {
             int d = day(wall);
@@ -104,6 +110,12 @@ final class ColorMode {
         due = false;
         pickedAt = t;
         return now;
+    }
+
+    private int slot(long wall) {
+        Calendar c = Calendar.getInstance();
+        c.setTimeInMillis(wall);
+        return (int) ((c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)) / Math.max(1, everyMs / 60000));
     }
 
     /** t: when the wait for the first reading, or the first interval, began */

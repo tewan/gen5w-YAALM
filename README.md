@@ -2,7 +2,7 @@
 
 # gen5w-YAALM
 
-**0.7.0-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
+**0.8.0-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6
 
 Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small service, set up on its page in NEMESIS Manager.
 
@@ -31,7 +31,8 @@ so far only on a PC.
 - **Random on start**: a new one each time the car is switched on. A restart of the head unit on the road doesn't change it.
 - **Color of the day**: worked out from the date, so it is the same for every drive of a day. Past midnight on the road, it changes
   at the next start.
-- **Random on a timer**: every minute to every 2 hours.
+- **Random on a timer**: every minute to every 2 hours. With *Flash on the Hour*, it goes by the clock: at the full hour, the quarter
+  and so on. On the hour, the light goes dark in the old color and comes back in the new one.
 - *Pick From*: a preset, or *My own*, ticked under *My Own Colors* at the bottom. The same color never comes twice in a row, and
   with more than 8 to pick from, neither does one that looks nearly the same.
 - *Flash on the Hour*: twice, by the clock of the head unit, and only while the car is on.
@@ -59,9 +60,10 @@ drive well over what would be a posted 5. If it gets it wrong, pick 0, 5 or 10.
 ### Efficiency
 
 - The average is the middle color, and the ends are your percentages from it, to the nearest tenth: 3.8 with 10 % is 3.4 and 4.2.
-- *Follow: This Drive* is worked out from the car's totals of energy and its odometer, from when the car was switched on, or from
-  when this package started if that was later. It counts in every mode, and shows after half a mile. It can differ a little from the
-  cluster's.
+- *Follow: This Drive* is worked out from the car's totals of energy and its odometer, from when the car was switched on. If this
+  package starts in the middle of a drive, only what comes after counts. The car also has a number it calls the average of the
+  drive. It isn't known whether that goes along with the drive or belongs to the last one, so it is taken only once it has changed
+  twice on the road. **Status** says which of the two it is.
 - *Follow: Since Recharge* is the average the car keeps itself, as on the cluster.
 - Straight to the right color when you choose the mode, and from then on with
   the number, at most every 15 seconds.
@@ -88,7 +90,7 @@ It was called gen5w-Simple-Ambient up to 0.2.0. NEMESIS takes this for another p
 are not carried over.
 
 1. Uninstall any other lighting package first (Ambient+, Light Vibes, Light Studio, Synesthesia). NEMESIS 1.18.0 or later is needed.
-2. Unzip `gen5w-yaalm-0.7.0-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
+2. Unzip `gen5w-yaalm-0.8.0-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
 3. Parked, plug it in and confirm. Then open **gen5w-YAALM** in NEMESIS Manager and pick a mode.
 
 **Remove:** uninstall it in NEMESIS. The car's own light comes back.

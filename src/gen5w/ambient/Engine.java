@@ -17,6 +17,8 @@ final class Engine {
     private final EfficiencyMode eff = new EfficiencyMode();
     private final Flash flash = new Flash();
     private ColorMode color = new ColorMode(System.nanoTime());
+    private final DriveAverage drive = new DriveAverage();
+    private long noteAt;
     private int used = -1, hour = -1;
     private long hourAt;
     private String saved = "";
@@ -57,6 +59,16 @@ final class Engine {
 
     String status() { return status + (light.isEmpty() ? "" : " " + light) + " Light changes since start: " + budget.used + "."; }
 
+    /** the drive so far, a line a minute, for the diagnostics. Kept in memory */
+    final java.util.List<String> notes = new java.util.ArrayList<String>();
+
+    private String note(int[] e) {
+        java.util.Calendar w = java.util.Calendar.getInstance();
+        w.setTimeInMillis(car.clock());
+        return String.format(java.util.Locale.US, "%tH:%tM %s = %.2f | car: drive %.1f%s, recharge %.1f | %s", w, w, eff.counted(), eff.now(),
+                car.driveAverage(), drive.live() ? " live" : "", car.clusterAverage(), java.util.Arrays.toString(e));
+    }
+
     boolean quick() { return mode.equals("speed") || flash.on(); }
 
     void tick(long now) throws Exception {
@@ -64,6 +76,7 @@ final class Engine {
         int ready = car.ready();
         if (wasReady == 0 && ready == 1) {      // switched on again
             eff.newDrive();
+            drive.newDrive();
             color.start();
             if (ours && checkAt < 0) checkAt = now;     // is it still our color
         }
@@ -73,6 +86,12 @@ final class Engine {
             int[] e = car.energy();
             used = e == null ? -1 : e[2] + e[3];
             eff.add(car.odometerKm(), e);
+            drive.add(car.driveAverage(), car.speed() > 5);
+            if (now - noteAt >= 60000) {
+                noteAt = now;
+                notes.add(note(e));
+                if (notes.size() > 240) notes.remove(0);
+            }
         }
         if (efficiency) levels(now);
         page(now);
@@ -145,7 +164,7 @@ final class Engine {
     // ---- one color, or random ones ----
     private int colorNow(long now, int ready) throws Exception {
         String k = s.get("static_kind", "one");
-        int c = color.update(now, car.clock(), ready, used);
+        int c = color.update(now, car.clock(), ready, used, s.on("static_hour", false));
         status = k.equals("start") ? "A random color for this start." : k.equals("day") ? "The color of the day."
                 : k.equals("timer") ? "A random color, every so often." : "One color.";
         if (c < 0) status += " Waiting for the car or its clock.";
@@ -321,9 +340,9 @@ final class Engine {
 
     private int efficiencyColor(long now, int ready) {
         boolean recharge = s.get("eff_follow", "drive").equals("recharge");
-        double v = ready == 0 ? Double.NaN : recharge ? car.clusterAverage() : eff.now();
+        double v = ready == 0 ? Double.NaN : recharge ? car.clusterAverage() : drive.live() ? drive.now() : eff.now();
         int i = eff.update(now, v);
-        status = (Double.isNaN(v) ? recharge ? "The car gives no average." : "Less than half a mile driven yet." : v >= 99 ? "Using no energy." : Levels.n(levels.metric ? Levels.other(v) : v) + " " + levels.unit() + (recharge ? " since recharge." : " this drive."))
+        status = (Double.isNaN(v) ? recharge ? "The car gives no average." : "Less than half a mile driven yet." : v >= 99 ? "Using no energy." : Levels.n(levels.metric ? Levels.other(v) : v) + " " + levels.unit() + (recharge ? " since recharge." : drive.live() ? " this drive, by the car." : " this drive, worked out here."))
                 + " Step " + (i + 1) + " of " + eff.steps + ".";
         return colors()[i];
     }

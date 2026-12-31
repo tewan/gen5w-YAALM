@@ -4,9 +4,9 @@ version=1.2
 id=yaalm
 name=gen5w-YAALM
 type=service
-package-version=0.7.0
+package-version=0.8.0
 favicon=icon.png
-changelog="Color mode: random on start, by day or on a timer"
+changelog="Better efficiency of this drive, color timer by the clock"
 short-desc="Yet Another Ambient Light Mod: color, speed limit, efficiency"
 detailed-desc="Three calm modes for the EV6's ambient light: one color, three colors by the posted speed limit, or 3 to 7 by your efficiency. Changes the light as rarely as it can. Alpha version, at your own risk."
 os="CVEV.*"
@@ -61,6 +61,7 @@ key=static_every
 type=choice
 title=New Color Every
 default=15
+summary=With Flash on the Hour, it goes by the clock, and a change on the hour comes with the flash.
 choices=1:1 minute|5:5 minutes|10:10 minutes|15:15 minutes|30:30 minutes|60:1 hour|120:2 hours
 show-if=static_kind=timer
 
@@ -364,6 +365,7 @@ key=static_own
 type=multi
 title=My Own Colors
 choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc358:Amber|#ffcd76:Pale Yellow|#ffe8c8:Warm White|#ffffff:White|#e9ffdd:Mint White|#a6e25b:Lime|#84e562:Light Green|#51e176:Green|#3eee98:Spring Green|#2cfabd:Aqua Green|#19faed:Turquoise|#10e6fc:Cyan|#10bbfc:Sky Blue|#10a3fc:Light Blue|#106ffc:Blue|#1043f4:Deep Blue|#211cef:Indigo|#521cef:Blue Violet|#881def:Violet|#b723ea:Purple|#d51bc0:Magenta|#eb0e99:Pink|#f60660:Rose
+default=#fe0145,#ffc358,#51e176,#10a3fc,#881def
 summary=For Pick From: My own. With none ticked, Vivid counts.
 show-if=static_from=own
 

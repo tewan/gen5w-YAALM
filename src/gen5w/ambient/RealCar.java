@@ -258,8 +258,12 @@ final class RealCar implements Car {
     }
 
     /** AVG_FCI in tenths, 1023 for none; its unit 2 mi/kWh (seen on US EV6s), 1 kWh/100 km, 3 km/kWh (taken over from Ambient+) */
-    @Override public double clusterAverage() {
-        int u = hev.read("AVG_FCU"), v = hev.read("AVG_FCI");
+    @Override public double clusterAverage() { return average("AVG_FCI"); }
+
+    @Override public double driveAverage() { return average("AVG_FCL_DRIVE_INFO"); }
+
+    private double average(String flag) {
+        int u = hev.read("AVG_FCU"), v = hev.read(flag);
         if (v <= 0 || v >= 1000) return Double.NaN;
         double x = v / 10.0;
         if (u < 0) u = miles() == 1 ? 2 : 1;        // the unit has another name on this unit's software
@@ -280,7 +284,8 @@ final class RealCar implements Car {
         int[] e = energy();
         return "speed " + speed() + " km/h, sign " + sign() + ", offset code " + offsetCode() + offsetWrong + ", miles " + miles()
                 + ", ready " + ready() + ", odometer known " + (odometerKm() > 0) + ", energy " + java.util.Arrays.toString(e) + "\ncluster average " + hev.read("AVG_FCI") + " unit " + hev.read("AVG_FCU") + " digit " + hev.read("AVG_FCL_DIGIT")
-                + ", drive " + hev.read("AVG_FCL_DRIVE_INFO") + ", term " + hev.read("TERM_AVG_FCI") + "\nsign frame " + sign.frame();
+                + ", drive " + hev.read("AVG_FCL_DRIVE_INFO") + " digit " + hev.read("DRIVE_INFO_DIGIT") + " reset " + hev.read("AVG_FCL_DRIVE_INFO_RESET")
+                + ", battery " + hev.read("XEV_BATPWRSUM_KWH") + ", term " + hev.read("TERM_AVG_FCI") + "\nsign frame " + sign.frame();
     }
 
     @Override public String kilowatchLog() { return read(new File(Kilowatch.LOG)); }

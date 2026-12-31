@@ -19,6 +19,8 @@ public final class AmbientTest {
         double mph, km = 1000;
         double[] wh = new double[5];
         double cluster = Double.NaN;
+        double byCar = Double.NaN;
+        public double driveAverage() { return byCar; }
         public double clusterAverage() { return cluster; }
         boolean answers = true, deaf, busy;
         String kept, log, learned;
@@ -330,6 +332,22 @@ public final class AmbientTest {
         d.car.wall = 86400000L * 20820 + 18 * 3600000L; d.go(5, 30);
         is("then the day's", at(d), day);
 
+        for (int every : new int[] { 1, 15, 60, 120 }) {       // the timer and the hour's flash together
+            Drive h = new Drive("mode=static\nstatic_hour=1\nstatic_kind=timer\nstatic_every=" + every + "\n");
+            h.car.wall = m.getTimeInMillis() + 3600000L * 10 - 95000;
+            h.quarters(4 * 90); h.car.levels.clear();
+            int old = h.car.shows, sent = 0, dark = 0;
+            for (int i = 0; i < 80; i++) {
+                int b = h.car.shows;
+                h.quarters(1);
+                if (h.car.shows != b) { sent++; is(every + ": the new color comes in the dark", h.car.bright, 1); is("of the first blink", h.car.levels.size(), 1); }
+            }
+            is(every + ": one change, one flash", sent + " " + h.car.levels, "1 [1, 5, 1, 5]");
+            is("another color", old != h.car.shows, true);
+            int n = h.car.sent.size();
+            h.go(3500, 30);
+            is(every + ": changes in the next hour", h.car.sent.size() - n, every == 1 ? 58 : every == 15 ? 3 : 0);
+        }
         d = new Drive("mode=static\nstatic_hour=1\n");
         d.go(5, 30); d.car.levels.clear();
         d.car.wall = m.getTimeInMillis() + 3600000L * 9 - 10000;    // the clock is set: that is no hour that struck
@@ -399,7 +417,7 @@ public final class AmbientTest {
         is("chosen late, no cluster average: there at once", hex(o.car.shows), hex(Wheel.RGB[47]));
         o.car.cluster = 2.9;        // the owner's numbers: idling since the recharge, a good drive now
         o.go(60, 60, 5.0);
-        is("this drive", hex(o.car.shows) + o.e.status().startsWith("5.0 mi/kWh this drive. Step 5 of 5."), hex(Wheel.RGB[47]) + "true");
+        is("this drive", hex(o.car.shows) + o.e.status().startsWith("5.0 mi/kWh this drive, worked out here. Step 5 of 5."), hex(Wheel.RGB[47]) + "true");
         String re = s + "eff_follow=recharge\n";
         o.e.settings(new Settings(re)); o.go(2, 60, 5.0);
         is("since recharge, at once", hex(o.car.shows) + o.e.status().startsWith("2.9 mi/kWh since recharge. Step 1 of 5."), hex(RED) + "true");
@@ -415,16 +433,19 @@ public final class AmbientTest {
             int[] w = Wheel.blend(22, 30, 47, steps);
             o = new Drive("mode=efficiency\neff_average=3.8\neff_average_km=16.4\neff_steps=" + steps + "\n" + (km == 1 ? "units=km\n" : ""));
             o.go(80, 30, 1.6);
-            for (int i = 0; i < 80; i++) {
-                o.go(20, 55, i < 50 ? 5.2 : 2);
+            EfficiencyMode m = new EfficiencyMode();
+            m.steps = steps; m.levels(new Levels(km == 1, km == 1 ? 16.4 : 3.8, 10, 10));
+            int wrong = 0, longest = 0;
+            for (int i = 0; i < 1600; i++) {        // second by second: how long it is behind the number
+                o.go(1, 55, i < 1000 ? 5.2 : 2);
                 double n = Double.parseDouble(o.e.status().split(" ")[0]);
                 String has = hex(o.car.shows);
-                EfficiencyMode m = new EfficiencyMode();
-                m.steps = steps; m.levels(new Levels(km == 1, km == 1 ? 16.4 : 3.8, 10, 10));
                 boolean fits = false;
                 for (double off = -EfficiencyMode.EDGE - .05; off <= EfficiencyMode.EDGE + .05; off += .01) fits |= has.equals(hex(Wheel.RGB[w[m.stepFor(n + off)]]));
-                is(steps + " steps, the color for " + n, fits, true);
+                wrong = fits ? 0 : wrong + 1;
+                longest = Math.max(longest, wrong);
             }
+            is(steps + " steps: never behind the number for more than 15 seconds, but " + longest, longest <= 15, true);
         }
         for (int steps = 3; steps <= 7; steps += 2) for (int from = 30; from <= 46; from++) for (int to = 30; to <= 46; to++) {
             if (from == to) continue;       // whole tenths, as the car gives them: never left on the color before
@@ -434,6 +455,23 @@ public final class AmbientTest {
             EfficiencyMode m = new EfficiencyMode(); m.steps = steps;
             is(steps + " steps, " + from + " to " + to, hex(o.car.shows), hex(Wheel.RGB[Wheel.blend(22, 30, 47, steps)[m.stepFor(to / 10.0)]]));
         }
+        // the car's own number for the drive: that of the last drive stays, or changes once. A live one is taken over
+        Drive l1 = new Drive(s);
+        l1.car.byCar = 3.3; l1.go(300, 40, 5.0); l1.car.byCar = 3.6; l1.go(300, 40, 5.0);
+        is("the last drive's isn't taken", l1.e.status().startsWith("5.0 mi/kWh this drive, worked out here."), true);
+        for (int i = 0; i < 5; i++) { l1.car.byCar = 3.6 + i / 10.0; l1.go(30, 40, 5.0); }
+        is("a live one is", l1.e.status().startsWith("4.0 mi/kWh this drive, by the car."), true);
+        l1.car.ready = 0; l1.go(5, 0); java.util.Arrays.fill(l1.car.wh, 0); l1.car.ready = 1; l1.go(200, 40, 5.0);
+        is("and has to show it again on the next drive", l1.e.status().contains("worked out here"), true);
+        is("the notes", l1.e.notes.size() > 10 && l1.e.notes.get(5).contains(" Wh = "), true);
+        // the car warmed up for a while before the head unit was there: that counts, as on the cluster
+        l1 = new Drive(s); l1.car.wh[2] = 150; l1.car.wh[3] = 30; l1.go(300, 40, 5.0);
+        double mi = 300 * 40 / 3600.0, kwh = mi / 5.0 + 0.18 * EfficiencyMode.LOSSES;
+        is("used before: " + l1.e.status(), Math.abs(Double.parseDouble(l1.e.status().split(" ")[0]) - mi / kwh) < 0.11, true);
+        // but started in the middle of a drive, whose start isn't known, only what comes after
+        l1 = new Drive(s); l1.car.wh[0] = 9000; l1.car.wh[2] = 900; l1.go(300, 40, 5.0);
+        is("in the middle", l1.e.status().startsWith("5.0 mi/kWh"), true);
+
         int[] c = Wheel.blend(22, 30, 47, 5);
         Drive d = new Drive(s);
         d.go(25, 60, 2.0);
@@ -444,7 +482,7 @@ public final class AmbientTest {
         is("which rows", d.car.rows.get("view"), "mi");
         d.car.ready = 0; d.go(5, 0); java.util.Arrays.fill(d.car.wh, 0); d.car.ready = 1;
         d.go(2400, 60, 5.0);
-        is("a new drive starts over", d.e.status().startsWith("5.0 mi/kWh this drive."), true);
+        is("a new drive starts over", d.e.status().startsWith("5.0 mi/kWh this drive"), true);
         int w = d.car.writes;
         d.restart(s);
         java.util.Arrays.fill(d.car.wh, 0);
