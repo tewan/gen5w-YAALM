@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+"""Writes the [setting.N] sections of pkg/NEMESIS.data, below its line "# settings". Run it after a change here."""
+from pathlib import Path
+
+COLORS = "|".join("%s:%s" % c for c in (
+    ("#fe0145", "Red"), ("#ff4423", "Red Orange"), ("#ff6930", "Orange"), ("#ffa646", "Light Orange"), ("#ffc358", "Amber"),
+    ("#ffcd76", "Pale Yellow"), ("#ffe8c8", "Warm White"), ("#ffffff", "White"), ("#e9ffdd", "Mint White"), ("#a6e25b", "Lime"),
+    ("#84e562", "Light Green"), ("#51e176", "Green"), ("#3eee98", "Spring Green"), ("#2cfabd", "Aqua Green"), ("#19faed", "Turquoise"),
+    ("#10e6fc", "Cyan"), ("#10bbfc", "Sky Blue"), ("#10a3fc", "Light Blue"), ("#106ffc", "Blue"), ("#1043f4", "Deep Blue"),
+    ("#211cef", "Indigo"), ("#521cef", "Blue Violet"), ("#881def", "Violet"), ("#b723ea", "Purple"), ("#d51bc0", "Magenta"),
+    ("#eb0e99", "Pink"), ("#f60660", "Rose")))
+out = []
+
+
+def add(type_, title=None, key=None, show=None, **more):
+    out.append("[setting.%d]" % sum(l.startswith("[") for l in out))
+    for k, v in dict(key=key, type=type_, title=title, **more, **{"show-if": show}).items():
+        if v is not None:
+            out.append("%s=%s" % (k, v))
+    out.append("")
+
+
+def color(title, key, default, show, summary=None):
+    add("color", title, key, show, summary=summary, choices=COLORS, default=default)
+
+
+def slider(title, key, lo, hi, default, unit, show, summary=None, step=1):
+    add("slider", title, key, show, summary=summary, min=lo, max=hi, step=step, unit=unit, default=default)
+
+
+ON, S, E, MPH = "mode!=off", "mode=speed", "mode=efficiency", "mph or km/h"
+add("choice", "Mode", "mode", choices="off:Off|static:Static|speed:Speed Limit|efficiency:Efficiency", default="off",
+    summary="Off gives the car its own light back.")
+add("choice", "Units", "units", ON, choices="car:Same as the car|mi:Miles|km:Metric", default="car")
+color("Color", "static_color", "#10a3fc", "mode=static")
+
+add("heading", "Colors", show=S)
+color("Below Range", "speed_color_low", "#10a3fc", S)
+color("Within Range", "speed_color_within", "#ffffff", S)
+color("Over the Limit", "speed_color_over", "#fe0145", S)
+add("checkbox", "No Posted Limit: Same as Within Range", "speed_none_same", S, default=1)
+color("No Posted Limit", "speed_color_none", "#881def", "speed_none_same=0")
+add("heading", "Limits", show=S)
+slider("Lower Limit", "speed_under", 0, 40, 10, MPH, S, "More than this much below the posted limit is below range.")
+slider("Upper Limit", "speed_over", 0, 40, 5, MPH, S, "More than this much above the posted limit is over.")
+add("info", "Range", "speed_text", S, summary="Filled in a moment after a change.")
+add("choice", "Speed Limit Offset Set in the Car", "speed_offset", S, choices="auto:Automatic|0:0|5:5 over|10:10 over", default="auto",
+    summary="The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.")
+add("heading", "Delays", show=S)
+slider("Grace Period", "speed_grace", 0, 15, 5, "seconds", S, "How long you can be over before the color changes.")
+slider("Response Time", "speed_response", 1, 10, 1, "seconds", S, "For every other change.")
+add("choice", "Ignore the Limit After", "speed_giveup", S, choices="30:30 seconds|60:1 minute|120:2 minutes|300:5 minutes|never:Never", default=60,
+    summary="Over for this long, the posted limit is taken to be wrong: within range, until you slow down to the upper limit.")
+
+add("heading", "Colors", show=E)
+color("Inefficient", "eff_color_low", "#fe0145", E)
+color("Average", "eff_color_mid", "#ffc358", E)
+color("Efficient", "eff_color_high", "#51e176", E)
+add("choice", "Color Steps", "eff_steps", E, choices="3:3, your colors|5:5, one in between|7:7, two in between", default=5,
+    summary="More steps mean more light changes, and possibly more wear.")
+add("heading", "Efficiency Levels", show=E)
+add("checkbox", "Use Kilowatch Average", "eff_kilowatch", E, default=0, summary="The average of all drives in Kilowatch's log.")
+add("hidden", key="view")
+add("number", "Your Average Efficiency", "eff_average", "view=mi", min="1.0", max="8.0", step="0.1", unit="mi/kWh", default="3.8")
+add("number", "Your Average Efficiency", "eff_average_km", "view=km", min="7.0", max="60.0", step="0.1", unit="kWh/100 km", default="16.4")
+add("info", "Levels", "eff_text", E, summary="Filled in a moment after a change.")
+slider("Inefficient", "eff_worse", 5, 20, 10, "%", E, "This much worse than the average.")
+slider("Efficient", "eff_better", 5, 20, 10, "%", E, "This much better than the average.")
+
+add("heading", "Brightness", show=ON)
+add("checkbox", "Set Brightness", "bright_set", ON, default=0, summary="Off keeps the brightness set in the car.")
+slider("Brightness", "bright", 1, 10, 7, None, "bright_set=1")
+add("checkbox", "Dimmed in Dark", "bright_dim", "bright_set=1", default=1, summary="Lets the car dim the light when it is dark outside.")
+
+add("heading", "Help")
+add("button", "Status", "show", summary="What the light follows right now.", button="Show", run="bin/status.sh")
+add("button", "Report", "report", summary="Writes the settings and the car's readings to this package's log.", button="Write", run="bin/report.sh")
+
+p = Path(__file__).parent / "pkg/NEMESIS.data"
+p.write_text(p.read_text().split("# settings\n")[0] + "# settings\n" + "\n".join(out))

@@ -1,30 +1,33 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gen5w.ambient;
 
-import java.util.Locale;
-
-/** Called once a second: decides on a color, and sends it only when it isn't the one the light has. */
+/** Called a few times a second: decides on a color, and sends it only when it isn't the one the light has. */
 final class Engine {
-    /** a sign that goes out, at a junction or on a ramp, counts this much longer */
-    static final long SIGN_MS = 20000;
-    static final long AVERAGE_MS = 600000;
+    /** a sign that goes out for a moment, at a junction or on a ramp, counts this much longer */
+    static final long SIGN_MS = 5000;
+    static final long AVERAGE_MS = 600000, PAGE_MS = 10000;
+    private static final int RED = 22, AMBER = 30, WHITE = 35, GREEN = 47, BLUE = 60, VIOLET = 9;
 
     private final Car car;
     final Budget budget = new Budget();
+    private final Offset offset = new Offset();
     private Settings s = new Settings("");
     private String mode = "";
-    private SpeedMode speed;
-    private EfficiencyMode eff;
-    private boolean ours, fresh;
-    private int shown = -1;             // the light's color as far as known, -1 not known
-    private int tries;
-    private long tryAt, checkAt = -1, limitSeen, averageAt;
-    private int limit;
-    private double average = Double.NaN;
-    private int wasReady = -1;
-    private String status = "Starting", light = "";
+    private SpeedMode speed = new SpeedMode();
+    private EfficiencyMode eff = new EfficiencyMode();
+    private boolean ours, fresh, touched;
+    private int shown = -1, bright = -1, dim = -1;             // what the light has as far as known, -1 not known
+    private int ownBright = -1, ownDim = -1;
+    private int tries, wasReady = -1, limit;
+    private long tryAt, checkAt = -1, limitSeen, averageAt, pageAt;
+    private double average = Double.NaN;        // Kilowatch's, mi/kWh
+    private Levels levels;
+    private String status = "Starting.", light = "", paged = "";
 
-    Engine(Car car) { this.car = car; }
+    Engine(Car car) {
+        this.car = car;
+        offset.load(car.offset());
+    }
 
     void settings(Settings n) {
         if (n.text.equals(s.text) && !mode.isEmpty()) return;
@@ -34,9 +37,10 @@ final class Engine {
             speed = new SpeedMode();
             eff = new EfficiencyMode();
             limit = 0;
-            averageAt = 0;
             car.log("mode: " + mode);
         }
+        averageAt = 0;
+        pageAt = 0;
         speed.read(n);
         eff.read(n);
         fresh = true;       // the owner is choosing: shown at once
@@ -44,13 +48,17 @@ final class Engine {
 
     String status() { return status + (light.isEmpty() ? "" : " " + light) + " Light changes since start: " + budget.used + "."; }
 
+    boolean quick() { return mode.equals("speed"); }
+
     void tick(long now) throws Exception {
-        if (!mode.equals("static") && !mode.equals("speed") && !mode.equals("efficiency")) {
+        boolean efficiency = mode.equals("efficiency"), driving = mode.equals("speed");
+        if (efficiency) levels(now);
+        page(now);
+        if (!mode.equals("static") && !driving && !efficiency) {
             status = "Off. The car's own light.";
             light = "";
             if (ours || car.kept() != null) giveBack(car);
             ours = false;
-            shown = -1;
             return;
         }
         if (!ours && !take(now)) return;
@@ -58,43 +66,63 @@ final class Engine {
         if (wasReady == 0 && ready == 1 && checkAt < 0) checkAt = now;      // switched on again: is it still our color
         wasReady = ready;
 
-        int want;
-        boolean soon = fresh;
-        int needs = 1;
+        int want, needs = 1;
         if (mode.equals("static")) {
-            want = s.color("static_color", 60);
+            want = s.color("static_color", BLUE);
             status = "Static.";
-            soon = true;
-        } else if (mode.equals("speed")) {
-            int z = speedZone(now, ready);
-            want = z == SpeedMode.LOW ? s.color("speed_color_low", 60) : z == SpeedMode.OVER ? s.color("speed_color_over", 22)
-                    : s.color("speed_color_within", 35);
-            if (z == SpeedMode.OVER) needs = 2;         // never red without the change back
+        } else if (driving) {
+            int z = speedZone(now, ready), within = s.color("speed_color_within", WHITE);
+            want = z == SpeedMode.LOW ? s.color("speed_color_low", BLUE) : z == SpeedMode.OVER ? s.color("speed_color_over", RED)
+                    : z == SpeedMode.NONE && !s.on("speed_none_same", true) ? s.color("speed_color_none", VIOLET) : within;
+            if (z == SpeedMode.OVER) needs = 2;         // never over without the change back
         } else want = efficiencyColor(now, ready);
 
+        brightness(now);
         int rgb = Wheel.RGB[want];
-        if (rgb != shown && (soon || budget.has(now, needs))) {
+        if (rgb != shown && (fresh || mode.equals("static") || budget.has(now, needs))) {
             car.color(rgb);
+            boolean first = shown == -1 || budget.used < 4;
             budget.use(now);
-            boolean first = budget.used <= 2;
             shown = rgb;
             if (first) checkAt = now + 5000;
-        } else if (checkAt >= 0 && now >= checkAt) {
-            checkAt = -1;
-            int[] l = car.light();
-            if (l == null) light = "";
-            else {
-                if (l[1] == 2) { car.driveModeColor(false); budget.use(now); }
-                light = l[0] == shown ? "The light confirms its color." : "The light reports another color.";
-                if (l[0] != shown) {
-                    car.log(String.format("the light reports %06x, not %06x: sent once more", l[0], shown));
-                    car.color(shown);
-                    budget.use(now);
-                }
-            }
-        }
+        } else if (checkAt >= 0 && now >= checkAt) check(now);
         fresh = false;
     }
+
+    private void check(long now) throws Exception {
+        checkAt = -1;
+        int[] l = car.light();
+        if (l == null) { light = ""; return; }
+        if (l[1] == 2) { car.driveModeColor(false); budget.use(now); }
+        light = l[0] == shown ? "The light confirms its color." : "The light reports another color.";
+        if (l[0] != shown) {
+            car.log(String.format("the light reports %06x, not %06x: sent once more", l[0], shown));
+            car.color(shown);
+            budget.use(now);
+        }
+    }
+
+    /** only when the owner wants it set here; when no longer, the car's own goes back */
+    private void brightness(long now) throws Exception {
+        boolean set = s.on("bright_set", false);
+        if (!set && !touched) return;
+        int b = set ? (int) s.number("bright", 7) + 1 : ownBright, d = set ? s.on("bright_dim", true) ? 2 : 1 : ownDim;
+        if (set && !touched) {
+            touched = true;
+            keep();
+        }
+        if (d > 0 && d != dim) { car.dimInDark(d == 2); budget.use(now); dim = d; }
+        if (b > 0 && b != bright) { car.brightness(b); budget.use(now); bright = b; }
+        if (!set) {
+            touched = false;
+            keep();
+        }
+    }
+
+    // ---- the owner's own light: "color drive-mode brightness dimmed touched", "-" when it didn't say ----
+    private String own;
+
+    private void keep() throws Exception { car.keep(own + " " + ownBright + " " + ownDim + " " + (touched ? 1 : 0)); }
 
     /** keeps the owner's light, once. What the light shows already isn't sent again, so a restart changes nothing */
     private boolean take(long now) throws Exception {
@@ -105,13 +133,30 @@ final class Engine {
             tryAt = now + 5000;
             return false;
         }
-        if (car.kept() == null) {
-            car.keep(l == null ? "-" : l[0] + " " + l[1]);
+        String[] k = car.kept() == null ? null : car.kept().trim().split(" ");
+        if (k == null || k.length != 5) {
+            own = l == null ? "- 0" : l[0] + " " + l[1];
+            ownBright = l == null ? -1 : l[2];
+            ownDim = l == null ? -1 : l[3];
+            touched = false;
+            keep();
             car.log(l == null ? "the light doesn't say what it shows: it can't be put back later"
-                    : String.format("kept the car's own light: %06x, drive mode color %s", l[0], l[1] == 2 ? "on" : "off"));
+                    : String.format("kept the car's own light: %06x, drive mode color %s, brightness %d, dimmed in dark %s", l[0], l[1] == 2 ? "on" : "off", l[2] - 1, l[3] == 2 ? "on" : "off"));
+        } else {
+            own = k[0] + " " + k[1];
+            ownBright = Integer.parseInt(k[2]);
+            ownDim = Integer.parseInt(k[3]);
+            touched = k[4].equals("1");
+            if (!touched && l != null && (l[2] != ownBright || l[3] != ownDim)) {      // the owner changed it in the car since
+                ownBright = l[2];
+                ownDim = l[3];
+                keep();
+            }
         }
-        if (l == null || l[1] == 2) { car.driveModeColor(false); budget.use(now); shown = -1; }
-        else shown = l[0];
+        bright = l == null ? -1 : l[2];
+        dim = l == null ? -1 : l[3];
+        shown = l == null || l[1] == 2 ? -1 : l[0];
+        if (l == null || l[1] == 2) { car.driveModeColor(false); budget.use(now); }
         ours = true;
         tries = 0;
         if (mode.equals("efficiency") && shown >= 0) {
@@ -125,48 +170,97 @@ final class Engine {
         String k = car.kept();
         if (k == null) return;
         String[] f = k.trim().split(" ");
-        if (f.length == 2) {
-            car.driveModeColor(false);
-            car.color(Integer.parseInt(f[0]));
-            if (f[1].equals("2")) car.driveModeColor(true);
-            car.log("the car's own light is back");
+        if (f.length == 5) {
+            if (f[4].equals("1")) {
+                if (Integer.parseInt(f[3]) > 0) car.dimInDark(f[3].equals("2"));
+                if (Integer.parseInt(f[2]) > 0) car.brightness(Integer.parseInt(f[2]));
+            }
+            if (!f[0].equals("-")) {
+                car.driveModeColor(false);
+                car.color(Integer.parseInt(f[0]));
+                if (f[1].equals("2")) car.driveModeColor(true);
+                car.log("the car's own light is back");
+            }
         }
         car.keep(null);
     }
 
-    private int speedZone(long now, int ready) {
+    // ---- units: as the car shows, unless the owner picked one ----
+    private boolean kilometers() {
+        String u = s.get("units", "car");
+        return u.equals("km") || u.equals("car") && car.miles() == 0;
+    }
+
+    private static int convert(int v, boolean fromKm, boolean toKm) {
+        return fromKm == toKm ? v : (int) Math.round(toKm ? v * EfficiencyMode.KM_PER_MILE : v / EfficiencyMode.KM_PER_MILE);
+    }
+
+    private int speedZone(long now, int ready) throws Exception {
         int miles = car.miles();
+        boolean km = kilometers();
         double kmh = ready == 0 ? -1 : car.speed();
-        int v = kmh < 0 || miles < 0 ? -1 : (int) Math.round(miles == 1 ? kmh / EfficiencyMode.KM_PER_MILE : kmh);
-        int sign = car.limit();
-        if (sign > 0) { limit = sign; limitSeen = now; }
+        int v = kmh < 0 ? -1 : (int) Math.round(km ? kmh : kmh / EfficiencyMode.KM_PER_MILE);
+        int sign = miles < 0 ? -1 : car.sign();
+        if (offset.update(now, sign, car.offsetCode())) { car.keepOffset(offset.save()); pageAt = 0; }
+        String set = s.get("speed_offset", "auto");
+        int off = set.equals("auto") ? offset.value : (int) s.number("speed_offset", 0);
+        // the bare offset is no sign. As long as the offset isn't known, neither is a number that could be one
+        int posted = sign < 0 || off < 0 && sign <= Offset.MOST ? 0 : sign - Math.max(0, off);
+        if (posted > 0) { limit = convert(posted, miles == 0, km); limitSeen = now; }
         else if (now - limitSeen > SIGN_MS) limit = 0;
         int z = speed.update(now, v, limit);
-        String unit = miles == 1 ? " mph" : " km/h";
-        status = v < 0 ? "No speed from the car." : "Speed " + v + unit + ", limit " + (limit > 0 ? limit + unit : "not shown") + ": "
-                + (speed.ignoring() ? "over for so long that the limit is ignored." : z == SpeedMode.OVER ? "over." : z == SpeedMode.LOW ? "below." : "within range.");
+        String unit = km ? " km/h" : " mph";
+        status = v < 0 ? "No speed from the car." : "Speed " + v + unit + ", posted " + (limit > 0 ? limit + unit : "none") + ", car's offset " + (off < 0 ? "not known yet" : off) + ": "
+                + (speed.ignoring() ? "over for so long that the limit is ignored." : z == SpeedMode.OVER ? "over." : z == SpeedMode.LOW ? "below."
+                : z == SpeedMode.NONE ? "no posted limit." : "within range.");
         return z;
     }
 
+    // ---- efficiency ----
     private int[] colors() {
-        return Wheel.blend(s.color("eff_color_low", 22), s.color("eff_color_mid", 30), s.color("eff_color_high", 47), eff.steps);
+        return Wheel.blend(s.color("eff_color_low", RED), s.color("eff_color_mid", AMBER), s.color("eff_color_high", GREEN), eff.steps);
+    }
+
+    private void levels(long now) {
+        if (averageAt == 0 || now - averageAt > AVERAGE_MS) {
+            averageAt = Math.max(1, now);
+            average = s.on("eff_kilowatch", false) ? Kilowatch.usual(car.kilowatchLog()) : Double.NaN;
+        }
+        boolean km = kilometers();
+        double a = !Double.isNaN(average) ? km ? Levels.other(average) : average : km ? s.number("eff_average_km", 16.4) : s.number("eff_average", 3.8);
+        levels = new Levels(km, a, s.number("eff_worse", 10), s.number("eff_better", 10));
+        eff.levels(levels);
     }
 
     private int efficiencyColor(long now, int ready) {
-        boolean compare = "kilowatch".equals(s.get("eff_compare", "kilowatch"));
-        if (compare && (averageAt == 0 || now - averageAt > AVERAGE_MS)) {
-            averageAt = Math.max(1, now);
-            average = Kilowatch.usual(car.kilowatchLog());
-        }
-        boolean usual = compare && !Double.isNaN(average);
-        if (usual) eff.around(average, s.number("eff_worse", 20), s.number("eff_better", 20));
-        else eff.read(s);
         if (ready != 0) eff.add(car.odometerKm(), car.energy());
         double v = eff.now();
         int i = eff.update(now);
-        status = (Double.isNaN(v) ? "Not enough driven yet." : v >= 99 ? "Using no energy." : String.format(Locale.US, "%.1f mi/kWh.", v))
-                + " " + (usual ? String.format(Locale.US, "Kilowatch average %.1f.", average) : compare ? "No Kilowatch average: your amounts." : "Your amounts.")
+        status = (Double.isNaN(v) ? "Not enough driven yet." : v >= 99 ? "Using no energy." : Levels.n(levels.metric ? Levels.other(v) : v) + " " + levels.unit() + ".")
                 + " Step " + (i + 1) + " of " + eff.steps + ".";
         return colors()[i];
+    }
+
+    // ---- the page: rows that say what the settings come to. Stored by NEMESIS, so only when one changes ----
+    private void page(long now) {
+        if (now < pageAt) return;
+        pageAt = now + PAGE_MS;
+        String view = "", text = "", key = null;
+        boolean km = kilometers();
+        if (mode.equals("efficiency")) {
+            boolean wanted = s.on("eff_kilowatch", false), have = !Double.isNaN(average);
+            view = have ? "kilowatch" : km ? "km" : "mi";
+            key = "eff_text";
+            text = levels.text() + (have ? ". From Kilowatch" : wanted ? ". Kilowatch has no average yet, so yours counts" : "");
+        } else if (mode.equals("speed")) {
+            int p = km ? 100 : 60;
+            String set = s.get("speed_offset", "auto");
+            key = "speed_text";
+            text = "Posted " + p + ": below at " + (p - speed.under - 1) + " or less, within " + (p - speed.under) + " to " + (p + speed.over) + ", over at "
+                    + (p + speed.over + 1) + " or more" + (set.equals("auto") ? ". Car's offset: " + (offset.value < 0 ? "not known yet" : "" + offset.value) : "");
+        }
+        String all = view + "|" + key + "|" + text;
+        if (all.equals(paged)) return;
+        if (key == null ? car.page("view", view) : car.page("view", view, key, text)) paged = all;
     }
 }

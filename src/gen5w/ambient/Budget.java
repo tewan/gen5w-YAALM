@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package gen5w.ambient;
 
-/** The most light changes there can be, whatever else goes wrong: 30 to hand, and one more every two minutes. */
+/** The most light changes there can be, whatever else goes wrong: 60 to hand, and two more each minute. */
 final class Budget {
-    static final double ROOM = 30, REFILL_MS = 120000;
+    static final double ROOM = 60, REFILL_MS = 30000;
     private double room = ROOM;
     private long at = -1;
     int used;

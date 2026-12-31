@@ -6,7 +6,7 @@ import java.util.List;
 
 /** Drives with a pretend car, on a PC. java -cp ... gen5w.ambient.AmbientTest */
 public final class AmbientTest {
-    static final int BLUE = 0x10a3fc, WHITE = 0xffffff, RED = 0xfe0145, OWNER = 0x881def;
+    static final int VIOLET = 0x881def, BLUE = 0x10a3fc, WHITE = 0xffffff, RED = 0xfe0145, OWNER = 0x9b21ef;
     static int checks;
 
     static void is(String what, Object got, Object want) {
@@ -15,18 +15,25 @@ public final class AmbientTest {
     }
 
     static final class Pretend implements Car {
-        int shows = OWNER, drive = 2, sign, miles = 1, ready = 1;
+        int shows = OWNER, drive = 2, sign, offset, code = 1, miles = 1, ready = 1, bright = 5, dim = 1;
         double mph, km = 1000;
         double[] wh = new double[5];
-        boolean answers = true, deaf;
-        String kept, log;
+        boolean answers = true, deaf, busy;
+        String kept, log, learned;
+        java.util.Map<String, String> rows = new java.util.HashMap<String, String>();
         List<Integer> sent = new ArrayList<Integer>();
         int writes;
-        public int[] light() { return answers ? new int[] { shows, drive } : null; }
+        public int[] light() { return answers ? new int[] { shows, drive, bright, dim } : null; }
         public void color(int rgb) { sent.add(rgb); writes++; if (!deaf) shows = rgb; }
         public void driveModeColor(boolean on) { drive = on ? 2 : 1; writes++; }
+        public void brightness(int raw) { bright = raw; writes++; }
+        public void dimInDark(boolean on) { dim = on ? 2 : 1; writes++; }
+        public String offset() { return learned; }
+        public void keepOffset(String s) { learned = s; }
+        public int offsetCode() { return code; }
+        public boolean page(String... v) { if (!busy) for (int i = 0; i < v.length; i += 2) rows.put(v[i], v[i + 1]); return !busy; }
         public double speed() { return mph < 0 ? -1 : mph * 1.609344; }
-        public int limit() { return sign; }
+        public int sign() { return sign < 0 ? -1 : sign + offset; }
         public int miles() { return miles; }
         public int ready() { return ready; }
         public double odometerKm() { return Math.floor(km * 10) / 10; }
@@ -64,46 +71,59 @@ public final class AmbientTest {
     static String hex(int c) { return String.format("%06x", c); }
 
     static void speed() throws Exception {
-        Drive d = new Drive("mode=speed\n");
+        Drive d = new Drive("mode=speed\nspeed_none_same=0\n");       // the owner's car on 2026-12-31: 5 over set in it
+        d.car.offset = 5;
+        d.go(10, 0);
+        is("parked, nothing posted", hex(d.car.shows), hex(VIOLET));
+        is("the offset is found", d.car.learned, "1 5");
         d.car.sign = 60;
+        d.go(3, 62);
+        is("a sign comes, a second or two later", hex(d.car.shows), hex(WHITE));
         d.go(120, 65);
-        is("65 in a 60 with 5 isn't over", hex(d.car.shows), hex(WHITE));
+        is("65 at a posted 60 isn't over", hex(d.car.shows), hex(WHITE));
         d.go(4, 66);
         is("66, in the grace period", hex(d.car.shows), hex(WHITE));
         d.go(3, 66);
         is("66, after it", hex(d.car.shows), hex(RED));
+        d.go(3, 65);
+        is("back within a second or two", hex(d.car.shows), hex(WHITE));
         d.go(50, 66);
         is("66, before the minute", hex(d.car.shows), hex(RED));
-        d.go(5, 66);
-        is("66, after a minute: taken as wrong", hex(d.car.shows), hex(WHITE));
+        d.go(12, 66);
+        is("after a minute: taken as wrong", hex(d.car.shows), hex(WHITE));
         d.go(600, 75);
         is("still over: still ignored", hex(d.car.shows), hex(WHITE));
-        d.go(1, 65); d.go(20, 66);
-        is("a second at 65 isn't slowing down", hex(d.car.shows), hex(WHITE));
-        d.go(5, 65); d.go(7, 66);
+        d.go(3, 65); d.go(7, 66);
         is("slowed down, then over again", hex(d.car.shows), hex(RED));
-        d.go(5, 64);
-        is("back", hex(d.car.shows), hex(WHITE));
-        d.go(3, 80); d.go(3, 60); d.go(3, 80);
-        is("passing someone, shorter than the grace period", hex(d.car.shows), hex(WHITE));
-        d.go(60, 50);
+        d.go(3, 50);
         is("10 below isn't more than 10", hex(d.car.shows), hex(WHITE));
-        d.go(10, 49);
-        is("49, not for long yet", hex(d.car.shows), hex(WHITE));
-        d.go(10, 49);
+        d.go(3, 49);
         is("49", hex(d.car.shows), hex(BLUE));
-        d.go(7, 70);
-        is("from below to over at once", hex(d.car.shows), hex(RED));
+        d.go(30, 0);
+        is("a stop keeps it", hex(d.car.shows), hex(BLUE));
         d.car.sign = 0;
-        d.go(10, 70);
-        is("a sign that is gone counts a little longer", hex(d.car.shows), hex(RED));
-        d.go(15, 70);
-        is("then there is none", hex(d.car.shows), hex(WHITE));
+        d.go(4, 60);
+        is("a sign that is gone counts a little longer", !hex(d.car.shows).equals(hex(VIOLET)), true);
+        d.go(4, 60);
+        is("then there is none", hex(d.car.shows), hex(VIOLET));
 
-        d = new Drive("mode=speed\n");      // a town: from light to light
-        d.car.sign = 35;
-        for (int i = 0; i < 40; i++) { d.go(4, 15); d.go(4, 28); d.go(40, 35); d.go(4, 18); d.go(45, 0); }
-        is("40 traffic lights, light changes", d.car.sent.size(), 1);
+        d.car.offset = 10; d.car.code = 2; d.car.sign = 60;       // changed in the car, on the road
+        d.go(10, 60);
+        d.car.sign = 0; d.go(10, 60);
+        is("changed in the car: found again", d.car.learned, "2 10");
+        d.car.sign = 60; d.go(10, 66);
+        is("and right", hex(d.car.shows), hex(RED));
+        d.restart("mode=speed\n"); d.go(10, 66);
+        is("kept over a restart", hex(d.car.shows), hex(RED));
+
+        d = new Drive("mode=speed\nspeed_offset=5\n");
+        d.car.offset = 5; d.car.code = -1; d.car.sign = 60;
+        d.go(60, 65); is("offset by hand, 65", hex(d.car.shows), hex(WHITE));
+        d.go(7, 66); is("offset by hand, 66", hex(d.car.shows), hex(RED));
+        d = new Drive("mode=speed\n");
+        d.car.sign = 25;
+        d.go(10, 0); d.car.sign = 5; d.go(30, 5); d.car.sign = 0; d.go(10, 0);
+        is("no offset, a real 5 before the first gap: put right", d.car.learned, "1 0");
 
         d = new Drive("mode=speed\nspeed_grace=0\nspeed_giveup=never\nspeed_over=0\n");
         d.car.sign = 60;
@@ -114,18 +134,45 @@ public final class AmbientTest {
         d.go(20, -1);
         is("no speed any more", hex(d.car.shows), hex(WHITE));
 
-        d = new Drive("mode=speed\n");      // kilometers
+        d = new Drive("mode=speed\n");      // a car in kilometers
         d.car.sign = 100; d.car.miles = 0;
         d.go(60, 105 / 1.609344); is("105 km/h", hex(d.car.shows), hex(WHITE));
         d.go(8, 106 / 1.609344); is("106 km/h", hex(d.car.shows), hex(RED));
+        is("the page, metric", d.car.rows.get("speed_text"), "Posted 100: below at 89 or less, within 90 to 105, over at 106 or more. Car's offset: not known yet");
+        d = new Drive("mode=speed\nunits=km\n");      // metric here, miles in the car
+        d.car.sign = 60;
+        d.go(60, 101.5 / 1.609344); is("60 mph is 97 km/h: 102", hex(d.car.shows), hex(WHITE));
+        d.go(8, 103 / 1.609344); is("103", hex(d.car.shows), hex(RED));
 
-        d = new Drive("mode=speed\nspeed_grace=0\nspeed_giveup=never\nspeed_calm=5\n");     // the worst there can be
+        d = new Drive("mode=speed\nspeed_grace=0\nspeed_giveup=never\n");     // the worst there can be
         d.car.sign = 60;
         for (int i = 0; i < 3600; i++) { d.go(1, 70); d.go(4, 60); }
-        if (d.car.writes > 30 + 150 + 5) throw new AssertionError(d.car.writes + " changes in 5 hours of jumping about");
+        System.out.println("  worst case, 5 hours over and back every 5 s: " + d.car.writes + " writes");
+        if (d.car.writes > 60 + 600 + 5) throw new AssertionError("too many");
         d.go(600, 60);
         is("ends well", hex(d.car.shows), hex(WHITE));
-        System.out.println("  worst case, 5 hours over and back every 5 s: " + d.car.writes + " writes");
+    }
+
+    static void brightness() throws Exception {
+        String s = "mode=static\nstatic_color=#51e176\n";
+        Drive d = new Drive(s);
+        d.go(60, 30);
+        is("not set: left alone", d.car.bright + " " + d.car.dim, "5 1");
+        d.e.settings(new Settings(s + "bright_set=1\nbright=10\nbright_dim=1\n"));
+        d.go(60, 30);
+        is("level 10, dimmed", d.car.bright + " " + d.car.dim, "11 2");
+        int w = d.car.writes;
+        for (int i = 0; i < 20; i++) { d.restart(s + "bright_set=1\nbright=10\nbright_dim=1\n"); d.go(60, 30); }
+        is("sent once", d.car.writes, w);
+        d.e.settings(new Settings(s));
+        d.go(5, 30);
+        is("no longer set: the owner's", d.car.bright + " " + d.car.dim, "5 1");
+        d.car.bright = 8;
+        d.restart(s); d.go(5, 30);
+        d.e.settings(new Settings(s + "bright_set=1\nbright=2\n")); d.go(5, 30);
+        is("level 2", d.car.bright, 3);
+        d.e.settings(new Settings("mode=off\n")); d.go(5, 30);
+        is("off: what the owner had last, all of it", d.car.bright + " " + d.car.dim + " " + hex(d.car.shows) + " " + d.car.drive + " " + d.car.kept, "8 1 " + hex(OWNER) + " 2 null");
     }
 
     static void modes() throws Exception {
@@ -138,7 +185,7 @@ public final class AmbientTest {
         is("static: the drive mode switch and one color", d.car.writes, 2);
         for (int i = 0; i < 50; i++) { d.restart(s); d.go(300, 30); }
         is("static, 50 restarts later", d.car.writes, 2);
-        is("the owner's light is kept", d.car.kept, OWNER + " 2");
+        is("the owner's light is kept", d.car.kept, OWNER + " 2 5 1 0");
         d.car.ready = 0; d.go(5, 0); d.car.shows = BLUE; d.car.ready = 1; d.go(5, 0);
         is("changed by something else while off", hex(d.car.shows), hex(0x51e176));
         d.e.settings(new Settings("mode=off\n"));
@@ -165,44 +212,61 @@ public final class AmbientTest {
     }
 
     static void efficiency() throws Exception {
-        String s = "mode=efficiency\neff_compare=kilowatch\neff_steps=5\n";
+        Levels l = new Levels(false, 3.8, 10, 10);
+        is("the owner's example", l.low + " " + l.average + " " + l.high, "3.4 3.8 4.2");
+        l = new Levels(true, 16.4, 10, 10);
+        is("metric", l.text(), "Inefficient at 18.0 or more, average 16.4, efficient at 14.8 or less kWh/100 km");
+        String s = "mode=efficiency\neff_average=3.8\neff_worse=10\neff_better=10\neff_steps=";
+        for (int steps = 3; steps <= 7; steps += 2) {
+            int[] c = Wheel.blend(22, 30, 47, steps);
+            double[] at = { 3.0, 3.4, 3.8, 4.2, 5.0 };
+            int[] want = { 0, 0, steps / 2, steps - 1, steps - 1 };
+            for (int i = 0; i < at.length; i++) {
+                Drive d = new Drive(s + steps + "\n");
+                d.go(2400, 60, at[i]);
+                is(steps + " steps at " + at[i], hex(d.car.shows), hex(Wheel.RGB[c[want[i]]]));
+                if (steps == 3) { d = new Drive(s + "3\n"); d.go(2400, 60, 3.5); is("3.5 isn't inefficient", hex(d.car.shows), hex(Wheel.RGB[30])); }
+            }
+        }
+        s += "5\n";
         int[] c = Wheel.blend(22, 30, 47, 5);
         Drive d = new Drive(s);
-        d.car.log = log(10, 40, 3.0);
         d.go(110, 60, 2.0);
         is("before two miles: the middle", hex(d.car.shows), hex(Wheel.RGB[c[2]]));
-        d.go(130, 60, 2.0);
+        d.go(20, 60, 2.0);
         is("one step first", hex(d.car.shows), hex(Wheel.RGB[c[1]]));
-        d.go(600, 60, 2.0);
-        is("33 % worse", hex(d.car.shows), hex(RED));
-        d.go(1500, 60, 3.0);
-        is("your average", hex(d.car.shows), hex(Wheel.RGB[c[2]]));
-        d.go(1500, 60, 3.35);
-        is("12 % better", hex(d.car.shows), hex(Wheel.RGB[c[3]]));
-        d.go(1500, 60, 4.0);
-        is("33 % better", hex(d.car.shows), hex(Wheel.RGB[c[4]]));
-        if (Math.abs(d.e.status().indexOf("4.0 mi/kWh")) != 0) throw new AssertionError(d.e.status());
+        is("the page", d.car.rows.get("eff_text"), "Inefficient at 3.4 or less, average 3.8, efficient at 4.2 or more mi/kWh");
+        is("which rows", d.car.rows.get("view"), "mi");
+        d.go(2400, 60, 5.0);
         int w = d.car.writes;
         d.restart(s);
         java.util.Arrays.fill(d.car.wh, 0);
-        d.go(3600, 60, 4.0);
+        d.go(3600, 60, 5.0);
         is("the next drive goes on from the color there is", d.car.writes, w);
-
-        d = new Drive(s + "eff_low=2\neff_mid=3\neff_high=4\n");      // no Kilowatch
-        d.go(1500, 60, 4.0);
-        is("amounts", hex(d.car.shows), hex(Wheel.RGB[c[4]]));
         d.car.wh[0] = 32760; d.car.wh[1] = 30000;
-        d.go(3000, 60, 4.0);        // the motor's 16 bits go round
+        d.go(3000, 60, 5.0);        // the motor's 16 bits go round
         is("round", hex(d.car.shows), hex(Wheel.RGB[c[4]]));
+
+        d = new Drive(s + "eff_kilowatch=1\n");
+        d.go(5, 0);
+        is("no Kilowatch: yours", d.car.rows.get("view") + ": " + d.car.rows.get("eff_text"), "mi: Inefficient at 3.4 or less, average 3.8, efficient at 4.2 or more mi/kWh. Kilowatch has no average yet, so yours counts");
+        d = new Drive(s + "eff_kilowatch=1\n");
+        d.car.log = log(30, 40, 3.0); d.car.busy = true;
+        d.go(15, 0);
+        d.car.busy = false;
+        d.go(15, 0);
+        is("Kilowatch, once NEMESIS has time", d.car.rows.get("view") + ": " + d.car.rows.get("eff_text"), "kilowatch: Inefficient at 2.7 or less, average 3.0, efficient at 3.3 or more mi/kWh. From Kilowatch");
+        d.go(2400, 60, 3.4);
+        is("better than that", hex(d.car.shows), hex(Wheel.RGB[c[4]]));
 
         java.util.Random r = new java.util.Random(1);       // a real drive goes up and down
         d = new Drive(s);
-        d.car.log = log(10, 40, 3.0);
-        for (int i = 0; i < 240; i++) d.go(60, 20 + r.nextInt(55), 1.6 + 3 * r.nextDouble());
+        for (int i = 0; i < 240; i++) d.go(60, 20 + r.nextInt(55), 2.3 + 3 * r.nextDouble());
         System.out.println("  4 hours of uneven driving: " + d.car.writes + " writes");
-        if (d.car.writes > 60) throw new AssertionError("too many");
+        if (d.car.writes > 90) throw new AssertionError("too many");
         is("none without enough of a log", Kilowatch.usual(log(1, 20, 3)), Double.NaN);
         is("nor from another format", Kilowatch.usual("a,b,c\n{\"x\":1}\n,,,,,,,,,,,,,\n"), Double.NaN);
+        is("rows of our own are no change by the owner", new Settings("mode=off\nview=mi\neff_text=x\n").text, "mode=off\n");
     }
 
     static void wheel() {
@@ -217,7 +281,7 @@ public final class AmbientTest {
     }
 
     public static void main(String[] a) throws Exception {
-        wheel(); speed(); modes(); efficiency();
+        wheel(); speed(); brightness(); modes(); efficiency();
         System.out.println(checks + " checks passed");
     }
 }

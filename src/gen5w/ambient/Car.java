@@ -3,16 +3,23 @@ package gen5w.ambient;
 
 /** What the engine needs of the car. RealCar is the car; the tests have one of their own. */
 interface Car {
-    /** the light as it reports itself: {rgb, drive-mode color 1 off or 2 on}; null without an answer */
+    /** the light as it reports itself: {rgb, drive-mode color 1 off or 2 on, brightness 1 to 11, dimmed in the
+        dark 1 off or 2 on}; null without an answer */
     int[] light();
     void color(int rgb) throws Exception;
     /** the car's "ambient color follows the drive mode", which hides every other color */
     void driveModeColor(boolean on) throws Exception;
 
+    /** 1 is off, 2 to 11 the car's levels 1 to 10 */
+    void brightness(int raw) throws Exception;
+    void dimInDark(boolean on) throws Exception;
+
     /** km/h, -1 not known */
     double speed();
-    /** the number on the sign the car shows, 0 for none */
-    int limit();
+    /** the number the cluster tells for its sign, -1 for none. It has the offset set in the car added (Offset) */
+    int sign();
+    /** the car's code for that offset, -1 not readable */
+    int offsetCode();
     /** 1 the car shows miles, 0 kilometers, -1 not known */
     int miles();
     /** 1 ready to drive, 0 not, -1 not known */
@@ -25,5 +32,10 @@ interface Car {
     /** the owner's own light, kept until it is put back */
     String kept();
     void keep(String s) throws Exception;
+    /** what Offset has found */
+    String offset();
+    void keepOffset(String s) throws Exception;
+    /** fills in rows of the package's own on its page: key, value, key, value. False: not now, NEMESIS is busy with it */
+    boolean page(String... values);
     void log(String s);
 }

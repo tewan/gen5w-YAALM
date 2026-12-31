@@ -25,14 +25,17 @@ public final class Main {
         }
         Engine engine = new Engine(car);
         String told = "", failed = "";
+        boolean there = false;
         for (long n = 0; ; n++) {
             try {
-                String s = RealCar.read(SETTINGS);
-                if (s != null) engine.settings(new Settings(s));
-                if (s != null) engine.tick(SystemClock.elapsedRealtime());
+                if (n % 4 == 0 || !engine.quick()) {
+                    String s = RealCar.read(SETTINGS);
+                    if (s != null) { engine.settings(new Settings(s)); there = true; }
+                }
+                if (there) engine.tick(SystemClock.elapsedRealtime());
                 String now = engine.status();
                 if (!now.equals(told)) RealCar.write(new File(RUN, "status"), told = now, false);
-                if (n % 10 == 0) RealCar.write(new File(RUN, "raw"), car.raw(), false);
+                if (n % 20 == 0) RealCar.write(new File(RUN, "raw"), car.raw(), false);
                 failed = "";
             } catch (Exception e) {
                 String f = String.valueOf(e);
@@ -40,7 +43,7 @@ public final class Main {
                 failed = f;
                 Thread.sleep(9000);
             }
-            Thread.sleep(1000);
+            Thread.sleep(engine.quick() ? 250 : 1000);
         }
     }
 }

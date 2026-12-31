@@ -13,13 +13,13 @@ final class EfficiencyMode {
     static final double LOSSES = 1.105;
     /** before this much of a drive, the first hill says more than the driving */
     static final double ENOUGH_KM = 2 * KM_PER_MILE;
-    /** how far, in steps, a reading has to be from the step shown before the next is due */
-    static final double HOLD = 0.7;
+    /** back towards the average, a reading has to be this much of a step past the edge */
+    static final double HOLD = 0.15;
+    static final double WINDOW_KM = 5 * KM_PER_MILE;
+    static final long GAP_MS = 120000;
 
     double low = 2.5, mid = 3.3, high = 4.2;    // mi/kWh
     int steps = 5;
-    double windowKm = 5 * KM_PER_MILE;
-    long gapMs = 120000;
 
     private final ArrayDeque<double[]> way = new ArrayDeque<double[]>();    // {km, Wh since it began}, one each 0.1 km
     private double km = Double.NaN, wh;
@@ -28,23 +28,15 @@ final class EfficiencyMode {
     private long changed;
 
     void read(Settings s) {
-        windowKm = s.number("eff_miles", 5) * KM_PER_MILE;
-        gapMs = s.seconds("eff_gap", 2) * 60;
         int n = (int) s.number("eff_steps", 5);
         if (n != steps) { steps = n; step = -1; }
-        double[] a = { s.number("eff_low", 2.5), s.number("eff_mid", 3.3), s.number("eff_high", 4.2) };
-        java.util.Arrays.sort(a);
-        range(a[0], a[1], a[2]);
     }
 
-    private void range(double l, double m, double h) {
-        low = l;
-        mid = Math.max(m, l + 0.05);
-        high = Math.max(h, mid + 0.05);
+    void levels(Levels l) {
+        low = l.milesPerKwh(l.low);
+        mid = l.milesPerKwh(l.average);
+        high = l.milesPerKwh(l.high);
     }
-
-    /** around an average (mi/kWh): that many percent worse, and better */
-    void around(double usual, double worse, double better) { range(usual * (1 - worse / 100), usual, usual * (1 + better / 100)); }
 
     /**
      * A reading. e: the car's totals of this drive, {motor 1, motor 2, climate, electronics, battery care} in Wh, or null.
@@ -72,7 +64,7 @@ final class EfficiencyMode {
             double[] a = way.peekFirst();
             while (way.size() > 2) {        // the first is the last one that is a whole window back
                 way.pollFirst();
-                if (km - way.peekFirst()[0] < windowKm - 1e-6) { way.addFirst(a); break; }
+                if (km - way.peekFirst()[0] < WINDOW_KM - 1e-6) { way.addFirst(a); break; }
                 a = way.peekFirst();
             }
         }
@@ -82,22 +74,28 @@ final class EfficiencyMode {
     double now() {
         if (way.isEmpty()) return Double.NaN;
         double far = km - way.peekFirst()[0], used = way.peekLast()[1] - way.peekFirst()[1];
-        if (far < Math.min(ENOUGH_KM, windowKm) - 1e-6) return Double.NaN;
+        if (far < ENOUGH_KM - 1e-6) return Double.NaN;
         return used <= 0 ? 99 : Math.min(99, far / KM_PER_MILE / (used * LOSSES / 1000));
     }
 
     /** the step the light shows already, as far as the lamp says: then the drive begins without a change */
     void begin(int shown) { step = shown; }
 
-    /** 0 (low) to steps - 1 (high). It goes one step at a time, with gapMs between two */
+    /** 0 (low) to steps - 1 (high). It goes one step at a time, with GAP_MS between two */
     int update(long t) {
         double v = now();
         if (step < 0) { step = (steps - 1) / 2; changed = t; }
-        if (Double.isNaN(v) || t - changed < gapMs) return step;
+        if (Double.isNaN(v) || t - changed < GAP_MS) return step;
+        // the outer colors from low and high on; between them the others, each with the same share
+        v = Levels.tenth(v * 10) / 10;
         double x = v <= mid ? (v - low) / (mid - low) : 1 + (v - mid) / (high - mid);
-        double at = Math.max(0, Math.min(2, x)) * (steps - 1) / 2;
-        if (Math.abs(at - step) >= HOLD) {
-            step += at > step ? 1 : -1;
+        double at = 1 + x / 2 * (steps - 2);
+        double middle = steps / 2.0;
+        int to = x <= 1e-6 ? 0 : x >= 2 - 1e-6 ? steps - 1 : Math.min(steps - 2, (int) at);
+        boolean inward = to > step && step < middle - 1 || to < step && step > middle;
+        double past = to > step ? at - (step + 1) : step - at;
+        if (to != step && !(inward && past < HOLD)) {
+            step += to > step ? 1 : -1;
             changed = t;
         }
         return step;

@@ -8,18 +8,18 @@ package gen5w.ambient;
  */
 final class Kilowatch {
     static final String LOG = "/data/data/com.nemesis.kilowatch/files/drives.csv";
-    /** as Kilowatch does for its "usual": the last 480 km, and none from under 30 */
-    static final double MOST_KM = 480, LEAST_KM = 30;
+    /** as Kilowatch does for its "usual", none from under 30 km */
+    static final double LEAST_KM = 30;
 
     private Kilowatch() { }
 
-    /** mi/kWh, NaN for none. Of a line: 2 and 3 are the odometer in km, 6 to 9 motors, climate, electronics, battery care in Wh */
+    /** mi/kWh over every drive logged, NaN for none. Of a line: 2 and 3 are the odometer in km, 6 to 9 motors, climate, electronics, battery care in Wh */
     static double usual(String log) {
         if (log == null) return Double.NaN;
         String[] lines = log.split("\n");
         double km = 0, wh = 0;
-        for (int i = lines.length - 1; i >= 0 && km < MOST_KM; i--) {
-            String[] f = lines[i].trim().split(",", -1);
+        for (String line : lines) {
+            String[] f = line.trim().split(",", -1);
             if (f.length < 14) continue;
             try {
                 double k = Double.parseDouble(f[3]) - Double.parseDouble(f[2]), w = 0;

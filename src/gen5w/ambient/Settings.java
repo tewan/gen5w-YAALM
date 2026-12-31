@@ -7,14 +7,18 @@ import java.util.Map;
 /** The owner's choices, from the file NEMESIS keeps them in: key=value lines. What each means is in pkg/NEMESIS.data. */
 final class Settings {
     private final Map<String, String> v = new HashMap<String, String>();
+    /** only what the owner sets: not the rows this package fills in itself */
     final String text;
 
     Settings(String text) {
-        this.text = text == null ? "" : text;
-        for (String l : this.text.split("\n")) {
+        StringBuilder owners = new StringBuilder();
+        for (String l : (text == null ? "" : text).split("\n")) {
             int eq = l.indexOf('=');
-            if (eq > 0 && l.charAt(0) != '#') v.put(l.substring(0, eq).trim(), l.substring(eq + 1).trim());
+            if (eq <= 0 || l.charAt(0) == '#') continue;
+            v.put(l.substring(0, eq).trim(), l.substring(eq + 1).trim());
+            if (!l.startsWith("view=") && !l.contains("_text=")) owners.append(l).append('\n');
         }
+        this.text = owners.toString();
     }
 
     String get(String key, String otherwise) {
@@ -41,6 +45,8 @@ final class Settings {
             return otherwise;
         }
     }
+
+    boolean on(String key, boolean otherwise) { return get(key, otherwise ? "1" : "0").equals("1"); }
 
     String mode() { return get("mode", "off"); }
 }

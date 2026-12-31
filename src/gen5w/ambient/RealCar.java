@@ -32,7 +32,7 @@ final class RealCar implements Car {
     /** a service that isn't there, or failed, is looked for again only after this */
     private static final long REST_MS = 10000;
 
-    private final File kept;
+    private final File kept, offset;
     private final int askLight, setConfig, setColor;
     private final Source speed = new Source("tm_hscan_service", "com.hkmc.telematics.hscan.tm_interface.ITM_HSCANService$Stub",
             "/system/framework/com.hkmc.ext.hcan.jar", "getCarSpeed", new Class<?>[] { byte.class }, (byte) 0);
@@ -41,6 +41,7 @@ final class RealCar implements Car {
 
     RealCar(File dir) throws Exception {
         kept = new File(dir, "saved");
+        offset = new File(dir, "offset");
         while (find(LIGHT) == null) Thread.sleep(2000);       // the car's services come up after Android
         askLight = number(LIGHT_IF, "requestSMLStatus", void.class);
         setConfig = number(LIGHT_IF, "setSMLConfiguration", void.class, int.class, int.class);
@@ -167,7 +168,7 @@ final class RealCar implements Car {
                 if (f.length < 9) return null;
                 int[] v = new int[9];
                 for (int k = 0; k < 9; k++) v[k] = Integer.parseInt(f[k].replace("0x", ""), 16) & 255;
-                return new int[] { v[0] << 24 | v[1] << 16 | v[3] << 8 | v[5], v[8] };
+                return new int[] { v[0] << 24 | v[1] << 16 | v[3] << 8 | v[5], v[8], v[6], v[7] };
             }
         } catch (Exception e) {
             log("the light can't be asked: " + e);
@@ -199,6 +200,10 @@ final class RealCar implements Car {
 
     @Override public void driveModeColor(boolean on) throws Exception { send(setConfig, 9, on ? 2 : 1); }
 
+    @Override public void brightness(int raw) throws Exception { send(setConfig, 5, raw); }
+
+    @Override public void dimInDark(boolean on) throws Exception { send(setConfig, 8, on ? 2 : 1); }
+
     // ---- readings ----
     @Override public double speed() {
         Number n = speed.read();
@@ -206,7 +211,34 @@ final class RealCar implements Car {
         return v >= 0 && v <= 400 ? v : -1;
     }
 
-    @Override public int limit() { return sign.limit(); }
+    @Override public int sign() { return sign.number(); }
+
+    private static final String USM = "com.hkmc.micom.usm", USM_IF = "com.hkmc.usm.IUSMService";
+    private int askOffset;
+    private long offsetRestUntil;
+    private String offsetWrong = "";
+
+    /** as ccNC (github.com/JacobPantuso/ccnc-gen5w) reads it, by the same name */
+    @Override public int offsetCode() {
+        long now = SystemClock.elapsedRealtime();
+        if (now < offsetRestUntil) return -1;
+        Parcel d = Parcel.obtain(), r = Parcel.obtain();
+        try {
+            if (askOffset == 0) askOffset = number(USM_IF, "getAssistance_SpeedLimitOffset", int.class);
+            d.writeInterfaceToken(USM_IF);
+            if (!service(USM).transact(askOffset, d, r, 0)) throw new IOException("not answered");
+            r.readException();
+            offsetWrong = "";
+            return r.readInt();
+        } catch (Throwable t) {
+            offsetWrong = " (" + t + ")";
+            offsetRestUntil = now + REST_MS;
+            return -1;
+        } finally {
+            d.recycle();
+            r.recycle();
+        }
+    }
 
     @Override public int miles() {
         int u = hev.read("TRIP_UNIT");
@@ -235,8 +267,8 @@ final class RealCar implements Car {
     /** for the report */
     String raw() {
         int[] e = energy();
-        return "speed " + speed() + " km/h, limit " + limit() + (sign.wrong.isEmpty() ? "" : " (" + sign.wrong + ")") + ", miles " + miles()
-                + ", ready " + ready() + ", odometer known " + (odometerKm() > 0) + ", energy " + java.util.Arrays.toString(e);
+        return "speed " + speed() + " km/h, sign " + sign() + ", offset code " + offsetCode() + offsetWrong + ", miles " + miles()
+                + ", ready " + ready() + ", odometer known " + (odometerKm() > 0) + ", energy " + java.util.Arrays.toString(e) + "\nsign frame " + sign.frame();
     }
 
     @Override public String kilowatchLog() { return read(new File(Kilowatch.LOG)); }
@@ -244,14 +276,33 @@ final class RealCar implements Car {
     // ---- files ----
     @Override public String kept() { return read(kept); }
 
-    @Override public void keep(String s) throws Exception {
+    @Override public void keep(String s) throws Exception { put(kept, s); }
+
+    @Override public String offset() { return read(offset); }
+
+    @Override public void keepOffset(String s) throws Exception { put(offset, s); }
+
+    private static void put(File f, String s) throws IOException {
         if (s == null) {
-            if (kept.exists() && !kept.delete()) throw new IOException("can't delete " + kept);
+            if (f.exists() && !f.delete()) throw new IOException("can't delete " + f);
             return;
         }
-        File part = new File(kept.getPath() + ".new");
+        File part = new File(f.getPath() + ".new");
         write(part, s, true);
-        if (!part.renameTo(kept)) throw new IOException("can't write " + kept);
+        if (!part.renameTo(f)) throw new IOException("can't write " + f);
+    }
+
+    @Override public boolean page(String... values) {
+        try {
+            java.util.List<String> c = new java.util.ArrayList<String>(java.util.Arrays.asList("/system/xbin/nemesis", "setting", "set", "--quiet", "simple.ambient"));
+            c.addAll(java.util.Arrays.asList(values));
+            Process p = new ProcessBuilder(c).redirectErrorStream(true).start();
+            p.getOutputStream().close();
+            while (p.getInputStream().read() >= 0) { }
+            return p.waitFor() == 0;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     static void write(File f, String s, boolean sync) throws IOException {

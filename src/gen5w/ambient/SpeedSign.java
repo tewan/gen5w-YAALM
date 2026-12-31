@@ -25,16 +25,24 @@ final class SpeedSign extends Binder {
     private long tried = -AGAIN_MS;
     private volatile byte[] frame;
     private volatile long heard;
-    /** why there is none, for the report */
-    String wrong = "";
+    private String wrong = "";
 
-    /** 0: none */
-    int limit() {
+    /** -1: none */
+    int number() {
         listen();
         byte[] f = frame;
-        if (f == null || f.length <= SIGN || SystemClock.elapsedRealtime() - heard > STALE_MS) return 0;
+        if (f == null || f.length <= SIGN || SystemClock.elapsedRealtime() - heard > STALE_MS) return -1;
         int v = f[SIGN] & 0xff;
-        return v >= 5 && v <= 160 && v % 5 == 0 ? v : 0;     // signs are in fives, whatever the unit
+        return v <= 170 && v % 5 == 0 ? v : -1;     // signs are in fives, whatever the unit
+    }
+
+    /** for the report: the whole frame */
+    String frame() {
+        byte[] f = frame;
+        if (f == null) return wrong.isEmpty() ? "none" : wrong;
+        StringBuilder b = new StringBuilder();
+        for (byte x : f) b.append(String.format("%02x", x & 255));
+        return b.toString();
     }
 
     private void listen() {
