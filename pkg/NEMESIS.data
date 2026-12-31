@@ -1,0 +1,257 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+[nemesis]
+version=1.2
+id=simple.ambient
+name=gen5w-Simple-Ambient
+type=service
+package-version=0.1.0
+favicon=icon.png
+short-desc="Ambient light: static, speed limit or efficiency (alpha)"
+detailed-desc="Three calm modes for the EV6's ambient light: one color, three colors by the posted speed limit, or 3 to 7 by your efficiency. Changes the light as rarely as it can. Alpha version, not yet tried in a car. At your own risk."
+os="CVEV.*"
+models="cvev_*"
+depends="usb-handler@>=1.18.0,!ambient.plus,!hmgapi.ambient-plus,!hmgapi.light-vibes,!hmgapi.synesthesia,!deflight.lightstudio,!hmgapi.gen5w-light-studio"
+preinstall=scripts/check.sh
+preuninstall=scripts/remove.sh
+
+[service.0]
+name=ambient
+kind=sh
+path=svc/ambient.sh
+uid=root
+mode=restart
+
+[setting.0]
+key=mode
+type=choice
+title=Mode
+choices=off:Off|static:Static|speed:Speed Limit|efficiency:Efficiency
+default=off
+summary=Off gives the car its own light back.
+
+[setting.1]
+key=static_color
+type=color
+title=Color
+choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc358:Amber|#ffcd76:Pale Yellow|#ffe8c8:Warm White|#ffffff:White|#e9ffdd:Mint White|#a6e25b:Lime|#84e562:Light Green|#51e176:Green|#3eee98:Spring Green|#2cfabd:Aqua Green|#19faed:Turquoise|#10e6fc:Cyan|#10bbfc:Sky Blue|#10a3fc:Light Blue|#106ffc:Blue|#1043f4:Deep Blue|#211cef:Indigo|#521cef:Blue Violet|#881def:Violet|#b723ea:Purple|#d51bc0:Magenta|#eb0e99:Pink|#f60660:Rose
+default=#10a3fc
+show-if=mode=static
+
+[setting.2]
+key=speed_color_low
+type=color
+title=Below Range
+choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc358:Amber|#ffcd76:Pale Yellow|#ffe8c8:Warm White|#ffffff:White|#e9ffdd:Mint White|#a6e25b:Lime|#84e562:Light Green|#51e176:Green|#3eee98:Spring Green|#2cfabd:Aqua Green|#19faed:Turquoise|#10e6fc:Cyan|#10bbfc:Sky Blue|#10a3fc:Light Blue|#106ffc:Blue|#1043f4:Deep Blue|#211cef:Indigo|#521cef:Blue Violet|#881def:Violet|#b723ea:Purple|#d51bc0:Magenta|#eb0e99:Pink|#f60660:Rose
+default=#10a3fc
+show-if=mode=speed
+
+[setting.3]
+key=speed_color_within
+type=color
+title=Within Range
+summary=Also while the car shows no speed limit.
+choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc358:Amber|#ffcd76:Pale Yellow|#ffe8c8:Warm White|#ffffff:White|#e9ffdd:Mint White|#a6e25b:Lime|#84e562:Light Green|#51e176:Green|#3eee98:Spring Green|#2cfabd:Aqua Green|#19faed:Turquoise|#10e6fc:Cyan|#10bbfc:Sky Blue|#10a3fc:Light Blue|#106ffc:Blue|#1043f4:Deep Blue|#211cef:Indigo|#521cef:Blue Violet|#881def:Violet|#b723ea:Purple|#d51bc0:Magenta|#eb0e99:Pink|#f60660:Rose
+default=#ffffff
+show-if=mode=speed
+
+[setting.4]
+key=speed_color_over
+type=color
+title=Over the Limit
+choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc358:Amber|#ffcd76:Pale Yellow|#ffe8c8:Warm White|#ffffff:White|#e9ffdd:Mint White|#a6e25b:Lime|#84e562:Light Green|#51e176:Green|#3eee98:Spring Green|#2cfabd:Aqua Green|#19faed:Turquoise|#10e6fc:Cyan|#10bbfc:Sky Blue|#10a3fc:Light Blue|#106ffc:Blue|#1043f4:Deep Blue|#211cef:Indigo|#521cef:Blue Violet|#881def:Violet|#b723ea:Purple|#d51bc0:Magenta|#eb0e99:Pink|#f60660:Rose
+default=#fe0145
+show-if=mode=speed
+
+[setting.5]
+key=speed_under
+type=slider
+title=Lower Limit
+summary=More than this much below the posted limit is below range.
+min=0
+max=40
+step=1
+unit=mph or km/h
+default=10
+show-if=mode=speed
+
+[setting.6]
+key=speed_over
+type=slider
+title=Upper Limit
+summary=More than this much above the posted limit is over. With 5 and a limit of 60, 65 is not over and 66 is.
+min=0
+max=40
+step=1
+unit=mph or km/h
+default=5
+show-if=mode=speed
+
+[setting.7]
+key=speed_grace
+type=slider
+title=Grace Period
+summary=How long you can be over before the color changes.
+min=0
+max=15
+step=1
+unit=seconds
+default=5
+show-if=mode=speed
+
+[setting.8]
+key=speed_giveup
+type=choice
+title=Ignore the Limit After
+summary=Over for this long, the posted limit is taken to be wrong: the color goes back to within range until you slow down to the upper limit.
+choices=30:30 seconds|60:1 minute|120:2 minutes|300:5 minutes|never:Never
+default=60
+show-if=mode=speed
+
+[setting.9]
+key=speed_calm
+type=slider
+title=Calm Time
+summary=How long you have to be below or back within range before the color changes. Does not delay the upper limit.
+min=5
+max=60
+step=5
+unit=seconds
+default=15
+show-if=mode=speed
+
+[setting.10]
+key=eff_color_low
+type=color
+title=Low Efficiency
+choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc358:Amber|#ffcd76:Pale Yellow|#ffe8c8:Warm White|#ffffff:White|#e9ffdd:Mint White|#a6e25b:Lime|#84e562:Light Green|#51e176:Green|#3eee98:Spring Green|#2cfabd:Aqua Green|#19faed:Turquoise|#10e6fc:Cyan|#10bbfc:Sky Blue|#10a3fc:Light Blue|#106ffc:Blue|#1043f4:Deep Blue|#211cef:Indigo|#521cef:Blue Violet|#881def:Violet|#b723ea:Purple|#d51bc0:Magenta|#eb0e99:Pink|#f60660:Rose
+default=#fe0145
+show-if=mode=efficiency
+
+[setting.11]
+key=eff_color_mid
+type=color
+title=Middle
+choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc358:Amber|#ffcd76:Pale Yellow|#ffe8c8:Warm White|#ffffff:White|#e9ffdd:Mint White|#a6e25b:Lime|#84e562:Light Green|#51e176:Green|#3eee98:Spring Green|#2cfabd:Aqua Green|#19faed:Turquoise|#10e6fc:Cyan|#10bbfc:Sky Blue|#10a3fc:Light Blue|#106ffc:Blue|#1043f4:Deep Blue|#211cef:Indigo|#521cef:Blue Violet|#881def:Violet|#b723ea:Purple|#d51bc0:Magenta|#eb0e99:Pink|#f60660:Rose
+default=#ffc358
+show-if=mode=efficiency
+
+[setting.12]
+key=eff_color_high
+type=color
+title=High Efficiency
+choices=#fe0145:Red|#ff4423:Red Orange|#ff6930:Orange|#ffa646:Light Orange|#ffc358:Amber|#ffcd76:Pale Yellow|#ffe8c8:Warm White|#ffffff:White|#e9ffdd:Mint White|#a6e25b:Lime|#84e562:Light Green|#51e176:Green|#3eee98:Spring Green|#2cfabd:Aqua Green|#19faed:Turquoise|#10e6fc:Cyan|#10bbfc:Sky Blue|#10a3fc:Light Blue|#106ffc:Blue|#1043f4:Deep Blue|#211cef:Indigo|#521cef:Blue Violet|#881def:Violet|#b723ea:Purple|#d51bc0:Magenta|#eb0e99:Pink|#f60660:Rose
+default=#51e176
+show-if=mode=efficiency
+
+[setting.13]
+key=eff_steps
+type=choice
+title=Color Steps
+summary=Colors in between are the nearest ones the light can show.
+choices=3:3, your colors|5:5, one in between|7:7, two in between
+default=5
+show-if=mode=efficiency
+
+[setting.14]
+key=eff_miles
+type=slider
+title=Average Over
+summary=Your efficiency over the last miles of this drive.
+min=2
+max=30
+step=1
+unit=miles
+default=5
+show-if=mode=efficiency
+
+[setting.15]
+key=eff_gap
+type=slider
+title=Time Between Changes
+summary=The light moves one step at a time, at most this often.
+min=1
+max=15
+step=1
+unit=minutes
+default=2
+show-if=mode=efficiency
+
+[setting.16]
+key=eff_compare
+type=choice
+title=Compare With
+summary=Your average needs Kilowatch with at least 19 miles of logged drives. Until then the amounts below count.
+choices=kilowatch:Your Kilowatch average|amounts:Amounts
+default=kilowatch
+show-if=mode=efficiency
+
+[setting.17]
+key=eff_worse
+type=slider
+title=Low at This Much Worse
+min=5
+max=60
+step=5
+unit=%
+default=20
+show-if=eff_compare=kilowatch
+
+[setting.18]
+key=eff_better
+type=slider
+title=High at This Much Better
+min=5
+max=60
+step=5
+unit=%
+default=20
+show-if=eff_compare=kilowatch
+
+[setting.19]
+key=eff_low
+type=slider
+title=Low Amount
+min=1.0
+max=7.0
+step=0.1
+unit=mi/kWh
+default=2.5
+show-if=mode=efficiency
+
+[setting.20]
+key=eff_mid
+type=slider
+title=Middle Amount
+min=1.0
+max=7.0
+step=0.1
+unit=mi/kWh
+default=3.3
+show-if=mode=efficiency
+
+[setting.21]
+key=eff_high
+type=slider
+title=High Amount
+min=1.0
+max=7.0
+step=0.1
+unit=mi/kWh
+default=4.2
+show-if=mode=efficiency
+
+[setting.22]
+key=show
+type=button
+title=Status
+summary=What the light follows right now.
+button=Show
+run=bin/status.sh
+
+[setting.23]
+key=report
+type=button
+title=Report
+summary=Writes the settings and the car's readings to this package's log.
+button=Write
+run=bin/report.sh

@@ -1,0 +1,285 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// How the light is called is known from Gen5W Light Studio (github.com/DeFlight/gen5w-light-studio, MIT) and Ambient+
+// (github.com/b1asa/ambient-plus); the energy readings from Kilowatch (github.com/zpoon/gen5w-kilowatch).
+package gen5w.ambient;
+
+import android.os.IBinder;
+import android.os.Parcel;
+import android.os.SystemClock;
+
+import dalvik.system.PathClassLoader;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.text.SimpleDateFormat;
+import java.util.Date;
+
+/**
+ * The car's own services on the head unit. Every call is looked up by name on the unit and its arguments checked, so other
+ * software that numbers them differently can't make this send something else. Sent are only the ambient light's color and
+ * its "follows the drive mode" switch.
+ */
+final class RealCar implements Car {
+    private static final String LIGHT = "com.hkmc.micom.system", LIGHT_IF = "com.hkmc.micom.ISystemService";
+    /** a service that isn't there, or failed, is looked for again only after this */
+    private static final long REST_MS = 10000;
+
+    private final File kept;
+    private final int askLight, setConfig, setColor;
+    private final Source speed = new Source("tm_hscan_service", "com.hkmc.telematics.hscan.tm_interface.ITM_HSCANService$Stub",
+            "/system/framework/com.hkmc.ext.hcan.jar", "getCarSpeed", new Class<?>[] { byte.class }, (byte) 0);
+    private final SpeedSign sign = new SpeedSign();
+    private final Hev hev = new Hev();
+
+    RealCar(File dir) throws Exception {
+        kept = new File(dir, "saved");
+        while (find(LIGHT) == null) Thread.sleep(2000);       // the car's services come up after Android
+        askLight = number(LIGHT_IF, "requestSMLStatus", void.class);
+        setConfig = number(LIGHT_IF, "setSMLConfiguration", void.class, int.class, int.class);
+        setColor = number(LIGHT_IF, "setSMLRGB", void.class, byte[].class, byte[].class, byte[].class);
+    }
+
+    // ---- services ----
+    static IBinder find(String name) throws Exception {
+        return (IBinder) Class.forName("android.os.ServiceManager").getMethod("getService", String.class).invoke(null, name);
+    }
+
+    static IBinder service(String name) throws Exception {
+        IBinder b = find(name);
+        if (b == null) throw new IOException("no " + name);
+        return b;
+    }
+
+    /** a call's number on this unit, once the method is what it's taken for */
+    static int number(String itf, String name, Class<?> returns, Class<?>... args) throws Exception {
+        if (Class.forName(itf).getMethod(name, args).getReturnType() != returns) throw new NoSuchMethodException(name + " is another call here");
+        Field f = Class.forName(itf + "$Stub").getDeclaredField("TRANSACTION_" + name);
+        f.setAccessible(true);
+        return f.getInt(null);
+    }
+
+    private static void send(int call, Object... args) throws Exception {
+        IBinder b = service(LIGHT);
+        Parcel d = Parcel.obtain(), r = Parcel.obtain();
+        try {
+            d.writeInterfaceToken(LIGHT_IF);
+            for (Object a : args) {
+                if (a instanceof byte[]) d.writeByteArray((byte[]) a);
+                else d.writeInt((Integer) a);
+            }
+            if (!b.transact(call, d, r, 0)) throw new IOException("the light service didn't take call " + call);
+            r.readException();
+        } finally {
+            d.recycle();
+            r.recycle();
+        }
+    }
+
+    private static final class Source {
+        final String service, stub, jar, method;
+        final Class<?>[] types;
+        final Object[] args;
+        Object proxy;
+        Method call;
+        long restUntil;
+
+        Source(String service, String stub, String jar, String method, Class<?>[] types, Object... args) {
+            this.service = service; this.stub = stub; this.jar = jar; this.method = method; this.types = types; this.args = args;
+        }
+
+        Number read() {
+            long now = SystemClock.elapsedRealtime();
+            if (now < restUntil) return null;
+            try {
+                if (proxy == null) {
+                    IBinder b = service(service);
+                    Class<?> c;
+                    try {
+                        c = Class.forName(stub);
+                    } catch (ClassNotFoundException e) {
+                        c = Class.forName(stub, true, new PathClassLoader(jar, RealCar.class.getClassLoader()));
+                    }
+                    call = c.getMethod(method, types);
+                    call.setAccessible(true);
+                    proxy = c.getMethod("asInterface", IBinder.class).invoke(null, b);
+                }
+                return (Number) call.invoke(proxy, args);
+            } catch (Throwable t) {
+                proxy = null;
+                restUntil = now + REST_MS;
+                return null;
+            }
+        }
+    }
+
+    /** the car's EV service: getHEVStatus(number), the numbers by their names */
+    private static final class Hev {
+        private Object proxy;
+        private Method status;
+        private Class<?> flags;
+        private long restUntil;
+
+        /** -1 for none */
+        int read(String flag) {
+            long now = SystemClock.elapsedRealtime();
+            if (now < restUntil) return -1;
+            try {
+                if (proxy == null) {
+                    IBinder b = service((String) Class.forName("com.hkmc.Service").getField("HEV_SERVICE").get(null));
+                    status = Class.forName("com.hkmc.hev.IHEVService").getMethod("getHEVStatus", int.class);
+                    flags = Class.forName("com.hkmc.hev.HEVManager$HEVFlag");
+                    proxy = Class.forName("com.hkmc.hev.IHEVService$Stub").getMethod("asInterface", IBinder.class).invoke(null, b);
+                }
+                Field f;
+                try {
+                    f = flags.getField(flag);
+                } catch (NoSuchFieldException e) {
+                    return -1;
+                }
+                return (Integer) status.invoke(proxy, f.getInt(null));
+            } catch (Throwable t) {
+                proxy = null;
+                restUntil = now + REST_MS;
+                return -1;
+            }
+        }
+    }
+
+    // ---- the light ----
+    /** asked for, the light says what it shows in the system log: red, green, blue (two bytes each), brightness, dimmed, drive mode */
+    @Override public int[] light() {
+        try {
+            String before = lastReply();
+            send(askLight);
+            for (int i = 0; i < 4; i++) {
+                Thread.sleep(400);
+                String r = lastReply();
+                if (r == null || r.equals(before)) continue;
+                String[] f = r.substring(r.indexOf(REPLY) + REPLY.length()).trim().split("\\s+");
+                if (f.length < 9) return null;
+                int[] v = new int[9];
+                for (int k = 0; k < 9; k++) v[k] = Integer.parseInt(f[k].replace("0x", ""), 16) & 255;
+                return new int[] { v[0] << 24 | v[1] << 16 | v[3] << 8 | v[5], v[8] };
+            }
+        } catch (Exception e) {
+            log("the light can't be asked: " + e);
+        }
+        return null;
+    }
+
+    private static final String REPLY = "SYS_SML_STATUS_M_RESP:";
+
+    /** the whole line, with its time: that tells a new one from an old one */
+    private static String lastReply() throws Exception {
+        String last = null;
+        Process p = new ProcessBuilder("/system/bin/logcat", "-d", "-v", "time", "-b", "system", "-b", "main", "-s", "SystemService:D")
+                .redirectErrorStream(true).start();
+        try {
+            BufferedReader in = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
+            for (String l; (l = in.readLine()) != null; ) if (l.contains(REPLY + " 0x")) last = l;
+            p.waitFor();
+        } finally {
+            p.destroy();
+        }
+        return last;
+    }
+
+    @Override public void color(int rgb) throws Exception {
+        byte top = (byte) (rgb >> 24);      // 0 for the wheel's colors; the car marks some presets of its own with 1
+        send(setColor, new byte[] { top, (byte) (rgb >> 16) }, new byte[] { top, (byte) (rgb >> 8) }, new byte[] { top, (byte) rgb });
+    }
+
+    @Override public void driveModeColor(boolean on) throws Exception { send(setConfig, 9, on ? 2 : 1); }
+
+    // ---- readings ----
+    @Override public double speed() {
+        Number n = speed.read();
+        double v = n == null ? -1 : n.doubleValue();
+        return v >= 0 && v <= 400 ? v : -1;
+    }
+
+    @Override public int limit() { return sign.limit(); }
+
+    @Override public int miles() {
+        int u = hev.read("TRIP_UNIT");
+        return u == 2 ? 1 : u == 1 ? 0 : -1;
+    }
+
+    @Override public int ready() {
+        int r = hev.read("EV_RDY");
+        return r == 0 || r == 1 ? r : -1;
+    }
+
+    @Override public double odometerKm() {
+        int o = hev.read("ODOMETER");
+        return o > 0 && o < 20000000 ? o / 10.0 : -1;
+    }
+
+    @Override public int[] energy() {
+        int m1 = hev.read("MCU_MG1MOTPOWER_WH"), m2 = hev.read("MCU_MG2MOTPOWER_WH"), c = hev.read("DATC_CLMTPWRSUM_W"),
+            e = hev.read("LDC_LOADPWRSUMVAL"), h = hev.read("XEV_BATHEATPWRSUM_WH"), b = hev.read("DATC_BATTERYPOWSUM_WH");
+        if (!count(c) || !count(e) || !count(m1) && !count(m2)) return null;
+        return new int[] { count(m1) ? m1 : 0, count(m2) ? m2 : 0, c, e * 10, (h >= 0 && h <= 254 ? h * 100 : 0) + (count(b) ? b : 0) };
+    }
+
+    private static boolean count(int v) { return v >= 0 && v <= 65534; }
+
+    /** for the report */
+    String raw() {
+        int[] e = energy();
+        return "speed " + speed() + " km/h, limit " + limit() + (sign.wrong.isEmpty() ? "" : " (" + sign.wrong + ")") + ", miles " + miles()
+                + ", ready " + ready() + ", odometer known " + (odometerKm() > 0) + ", energy " + java.util.Arrays.toString(e);
+    }
+
+    @Override public String kilowatchLog() { return read(new File(Kilowatch.LOG)); }
+
+    // ---- files ----
+    @Override public String kept() { return read(kept); }
+
+    @Override public void keep(String s) throws Exception {
+        if (s == null) {
+            if (kept.exists() && !kept.delete()) throw new IOException("can't delete " + kept);
+            return;
+        }
+        File part = new File(kept.getPath() + ".new");
+        write(part, s, true);
+        if (!part.renameTo(kept)) throw new IOException("can't write " + kept);
+    }
+
+    static void write(File f, String s, boolean sync) throws IOException {
+        FileOutputStream o = new FileOutputStream(f);
+        try {
+            o.write(s.getBytes("UTF-8"));
+            if (sync) o.getFD().sync();
+        } finally {
+            o.close();
+        }
+    }
+
+    /** null without the file */
+    static String read(File f) {
+        try {
+            InputStream in = new FileInputStream(f);
+            try {
+                ByteArrayOutputStream b = new ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                for (int n; (n = in.read(buf)) > 0; ) b.write(buf, 0, n);
+                return b.toString("UTF-8");
+            } finally {
+                in.close();
+            }
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    @Override public void log(String s) { System.out.println(new SimpleDateFormat("MM-dd HH:mm:ss").format(new Date()) + " " + s); }
+}

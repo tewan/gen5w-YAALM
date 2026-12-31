@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package gen5w.ambient;
+
+import android.os.SystemClock;
+
+import java.io.File;
+
+/**
+ * Started by svc/ambient.sh with Android's app_process, as root. "run" goes on for good, "restore" puts the owner's light back.
+ * The state goes to a folder in memory, not to storage; bin/status.sh shows it.
+ */
+public final class Main {
+    private static final File DIR = new File("/data/nemesis/simple-ambient"), RUN = new File("/dev/simple-ambient");
+    private static final File SETTINGS = new File("/data/nemesis/settings/simple.ambient");
+
+    private Main() { }
+
+    public static void main(String[] args) throws Exception {
+        DIR.mkdirs();
+        RUN.mkdirs();
+        RealCar car = new RealCar(DIR);
+        if (args.length > 0 && args[0].equals("restore")) {
+            Engine.giveBack(car);
+            System.exit(0);         // Android's binder threads would keep it running
+        }
+        Engine engine = new Engine(car);
+        String told = "", failed = "";
+        for (long n = 0; ; n++) {
+            try {
+                String s = RealCar.read(SETTINGS);
+                if (s != null) engine.settings(new Settings(s));
+                if (s != null) engine.tick(SystemClock.elapsedRealtime());
+                String now = engine.status();
+                if (!now.equals(told)) RealCar.write(new File(RUN, "status"), told = now, false);
+                if (n % 10 == 0) RealCar.write(new File(RUN, "raw"), car.raw(), false);
+                failed = "";
+            } catch (Exception e) {
+                String f = String.valueOf(e);
+                if (!f.equals(failed)) car.log("failed: " + f);     // once, not every second
+                failed = f;
+                Thread.sleep(9000);
+            }
+            Thread.sleep(1000);
+        }
+    }
+}
