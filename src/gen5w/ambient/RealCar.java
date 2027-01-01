@@ -293,6 +293,10 @@ final class RealCar implements Car {
         return driveMode.mode();
     }
 
+    private final DriveModeNews driveNews = new DriveModeNews();
+
+    @Override public String driveModeName() { return driveNews.name(); }
+
     private int askMode, systemMode = -1;
     private long modeAt = -1000;
     private String modeWrong = "";
@@ -405,7 +409,7 @@ final class RealCar implements Car {
         return "speed " + speed() + " km/h, sign " + sign() + ", offset code " + offsetCode() + offsetWrong + ", miles " + miles()
                 + ", ready " + ready() + ", odometer known " + (odometerKm() > 0) + ", energy " + java.util.Arrays.toString(e) + "\ncluster average " + hev.read("AVG_FCI") + " unit " + hev.read("AVG_FCU") + " digit " + hev.read("AVG_FCL_DIGIT")
                 + ", drive " + hev.read("AVG_FCL_DRIVE_INFO") + " digit " + hev.read("DRIVE_INFO_DIGIT") + " reset " + hev.read("AVG_FCL_DRIVE_INFO_RESET")
-                + ", battery " + hev.read("XEV_BATPWRSUM_KWH") + ", term " + hev.read("TERM_AVG_FCI") + "\nproduct " + product() + ", drive mode " + (driveMode == null ? "not asked" : driveMode.told() + " and " + systemMode + modeWrong) + ", lower light: " + lowerSaid + "\nsign frame " + sign.frame();
+                + ", battery " + hev.read("XEV_BATPWRSUM_KWH") + ", term " + hev.read("TERM_AVG_FCI") + "\nproduct " + product() + ", drive mode " + driveNews.told() + ", " + (driveMode == null ? "not asked" : driveMode.told() + " and " + systemMode + modeWrong) + ", lower light: " + lowerSaid + "\nsign frame " + sign.frame();
     }
 
     @Override public String kilowatchLog() { return read(new File(Kilowatch.LOG)); }

@@ -2,7 +2,7 @@
 
 # gen5w-YAALM
 
-**0.10.1, a test version**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6, and now to be tried on Hyundais
+**0.10.2, a test version**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6, and now to be tried on Hyundais
 
 Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small
 service, set up on its page in NEMESIS Manager.
@@ -28,7 +28,7 @@ This is for head units on the Android-based Gen5W software with NEMESIS, in cars
 | **Hyundai Ioniq 5** | To be tried, with this version |
 | **Hyundai Ioniq 6** | To be tried, with this version. Both lights show the same color |
 | **Other Hyundais** | Not known |
-| **Genesis** | Not known |
+| **Genesis** | Not known. The head unit is the same kind (a G70 runs NEMESIS), but what colors its light takes is not known: it gets a Hyundai's |
 
 - The brand is found by the car's model code. If the color doesn't change, pick it under *Advanced*, *Car Brand*. What isn't known
   as a Kia is taken for a Hyundai.
@@ -65,9 +65,11 @@ On the *Advanced* page, off as installed. Each drive mode then has a mode of its
 *Speed Limit*, until you pick others.
 
 - *N*, *Custom* and *Other, such as GT* get a row of their own once the car has been in such a mode, and are *Speed Limit* until you
-  pick something else. Cars without them never show them. N and Custom go by the numbers of an Elantra N; whether an Ioniq 5 N uses
-  the same isn't known, nor is the number of the EV6 GT's GT mode. **If you have one, please send a log** (*Write to Log* in that mode).
-- The *Mode* on the main page shows whose settings you see, and counts while the drive mode isn't known. *Off* there is off.
+  pick something else. Cars without them never show them. None of these has been tried: **if you have one, please send a log**
+  (*Write to Log* in that mode).
+- It goes by what the car's own settings app announces when the drive mode changes. Until the first change after a start, the mode
+  may not be known, and then the *Mode* on the main page counts. *Detected Drive Mode* shows it.
+- The *Mode* on the main page shows whose settings you see, *Off* there is off.
 - A drive mode has to be kept for 2 seconds, so that going through them with the button changes nothing in between.
 - With the car off, it stays as it was. A random color stays the same for the drive, also after another mode in between.
 - The drive mode is only read from what the head unit has heard. Nothing is sent to the car for it.
@@ -136,7 +138,7 @@ It was called gen5w-Simple-Ambient up to 0.2.0. NEMESIS takes this for another p
 are not carried over.
 
 1. Uninstall any other lighting package first (Ambient+, Light Vibes, Light Studio, Synesthesia). NEMESIS 1.18.0 or later is needed.
-2. Unzip `gen5w-yaalm-0.10.1-test.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
+2. Unzip `gen5w-yaalm-0.10.2-test.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
 3. Parked, plug it in and confirm. Then open **gen5w-YAALM** in NEMESIS Manager and pick a mode.
 
 **Remove:** uninstall it in NEMESIS. The car's own light comes back.
@@ -168,6 +170,8 @@ GPL-3.0-or-later ([LICENSE](LICENSE)).
   Hyundais.
 - [Kilowatch](https://github.com/zpoon/gen5w-kilowatch) (AGPL-3.0): what the car's energy readings mean. None of its code is used.
 - [ccNC](https://github.com/JacobPantuso/ccnc-gen5w) (MIT): the name of the car's offset setting.
+- [gen5w-ccnc-home-theme](https://github.com/dlatnqls0815-spec/gen5w-ccnc-home-theme) and [ccNC](https://github.com/JacobPantuso/ccnc-gen5w):
+  the announcement with the drive mode's name, and the car's names for it. None of their code is used.
 - [egmp-aa-ev-feat](https://github.com/willemcvu/egmp-aa-ev-feat), [hu-gauges](https://github.com/nathanflippi-rgb/nemesis-hu-apps),
   [Gen5WLauncher](https://github.com/DVWburner/Gen5WLauncher) and [android-auto-overlay-palisade](https://github.com/suomi1324-maker/android-auto-overlay-palisade):
   where the drive mode can be read, and its numbers. None of their code is used.

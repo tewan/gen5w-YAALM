@@ -42,6 +42,8 @@ public final class AmbientTest {
         }
         int driven = -1;
         int system = -1;
+        String heard;
+        public String driveModeName() { return heard; }
         public int driveMode() { return driven; }
         public int systemDriveMode() { return system; }
         public String product() { return product; }
@@ -482,7 +484,7 @@ public final class AmbientTest {
         int[][] in = {{1, -1}, {2, 15}, {3, 0}, {3, 1}, {4, 1}, {4, 4}, {1, 1}, {0, 6}, {2, 6}, {2, 4}, {1, 13}, {-1, 2}, {-1, 15}, {6, 15}, {0, 9}, {2, 9}};
         String[] out = {"Normal", "Sport", "Eco", "Sport", "Snow", "Snow", "Normal", "N", "N", "Custom", "Custom", "Eco", "Eco", "Another drive mode", "Another drive mode", "Sport"};
         for (int i = 0; i < in.length; i++) {
-            m.update(i * 10000, in[i][0], in[i][1], 1); m.update(i * 10000 + 3000, in[i][0], in[i][1], 1);
+            m.update(i * 10000, null, in[i][0], in[i][1], 1); m.update(i * 10000 + 3000, null, in[i][0], in[i][1], 1);
             is("body " + in[i][0] + ", system " + in[i][1], m.name(), out[i]);
         }
         is("all three seen", m.seen, 7);
@@ -503,6 +505,37 @@ public final class AmbientTest {
         d = new Drive("drive_seen=9\n" + s); d.car.driven = 1; d.go(70, 62, 5.0);
         is("on again: the row is back", d.car.rows.get("drive_seen"), "1");
         is("a row the package fills in is no change of the owner's", new Settings("drive_seen=1\n" + s).text.equals(new Settings(s).text), true);
+    }
+
+    /** as an EV6 tells it: by name only, with the two numbers stuck */
+    static void namedModes() throws Exception {
+        String[][] names = {{"ECO", "3"}, {"NORMAL", "1"}, {"Comfort", "1"}, {"SPORT", "2"}, {"SNOW", "4"}, {"SPORT+", "7"}, {"SPORT_PLUS", "7"}, {"N", "5"}, {"N_MODE", "5"}, {"N CUSTOM", "6"},
+                {"CUSTOM1", "6"}, {"MY_DRIVE", "6"}, {"GT", "7"}, {"SMART", "7"}, {"", "-1"}, {null, "-1"}, {"INVALID", "-1"}, {"3", "-1"}, {"split_bg_mode_eco_n_sedan_ev", "3"},
+                {"split_bg_mode_comfort_n_suv_ev", "1"}, {"split_bg_mode_sport_suv_ev", "2"}, {"split_bg_mode_snow_suv", "4"}, {"split_bg_mode_nmode_n_suv_ev", "5"}, {"split_bg_gtmode_suv", "7"},
+                {"split_bg_mode_sportsplus_hatch", "7"}, {"split_bg_mode_custom_n_suv", "6"}};
+        for (String[] n : names) is("name " + n[0], "" + DriveMode.ofName(n[0]), n[1]);
+
+        Drive d = new Drive("mode=speed\nspeed_none_same=0\neff_average=3.8\ndrive_on=1\n");
+        d.car.sign = 60; d.car.driven = -1; d.car.system = 0;
+        d.go(600, 62, 5.0);
+        is("a Normal that never changes is not believed", d.e.status().startsWith("Drive mode not known: Speed"), true);
+        is("and the page says what to do", d.e.found(0).contains("drive_text=Not known yet: change it once in the car\n"), true);
+        d.car.heard = "ECO"; d.go(6, 62, 5.0);
+        is("Eco: efficiency", d.e.status().matches("Eco: [45]\\.[09] mi/kWh.*") + hex(d.car.shows), "true" + hex(0x51e176));
+        is("the page has it", d.e.found(0).contains("drive_text=Eco, so Efficiency\n"), true);
+        int w = d.car.writes;
+        d.car.heard = "NORMAL"; d.go(1, 62, 5.0); d.car.heard = "SPORT"; d.go(1, 62, 5.0); d.car.heard = "ECO"; d.go(6, 62, 5.0);
+        is("through them: nothing", d.car.writes, w);
+        d.car.heard = "SPORT"; d.go(6, 62, 5.0);
+        is("Sport: speed", d.e.status().startsWith("Sport: Speed 62") + hex(d.car.shows), "true" + hex(WHITE));
+        d.car.heard = "SNOW"; d.go(6, 62, 5.0);
+        is("Snow: efficiency", d.e.status().matches("Snow: [45]\\.[09] mi/kWh.*"), true);
+        d.car.heard = "GT"; d.go(70, 62, 5.0);
+        is("GT by its name, and its row", d.e.status().startsWith("GT: Speed") + d.car.rows.get("drive_seen"), "true4");
+
+        is("brands", Paint.brand("CVEV.USA.0000.V015.012.260507") + Paint.brand("NEEV.USA.1") + Paint.brand("IKFL.CAN.0000.V016.010.260903") + Paint.brand(""), "KiaHyundaiGenesisNot known");
+        is("a Genesis gets Hyundai's", new Paint("genesis", "CVEV.USA").kia || new Paint("auto", "IKFL.CAN").kia, false);
+        for (String l : d.e.found(0).split("\n")) is("a row's line: " + l, l.matches("[a-z]+_text=.{1,255}"), true);
     }
 
     static void modes() throws Exception {
@@ -674,7 +707,7 @@ public final class AmbientTest {
     }
 
     public static void main(String[] a) throws Exception {
-        wheel(); speed(); flash(); brightness(); colors(); brands(); driveModes(); specialModes(); modes(); efficiency();
+        wheel(); speed(); flash(); brightness(); colors(); brands(); driveModes(); specialModes(); namedModes(); modes(); efficiency();
         System.out.println(checks + " checks passed");
     }
 }

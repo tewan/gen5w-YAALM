@@ -96,9 +96,10 @@ final class Engine {
 
     void tick(long now) throws Exception {
         int ready = car.ready();
+        String heard = car.driveModeName();         // also without the option, to know it once that is turned on
         if (s.on("drive_on", false) && !picked.equals("off")) {
             int body = car.driveMode(), system = car.systemDriveMode();
-            if (driveMode.update(now, body, system, ready)) car.log("drive mode: " + driveMode.name() + " (" + body + " and " + system + ")");
+            if (driveMode.update(now, heard, body, system, ready)) car.log("drive mode: " + driveMode.name() + " (" + heard + ", " + body + " and " + system + ")");
             if (!ours && driveMode.waiting(now)) { status = "Waiting for the car to say it."; return; }
             String to = driveMode.mode(s);
             if (!to.equals(mode)) begin(to);
@@ -411,6 +412,23 @@ final class Engine {
         status = (Double.isNaN(v) ? recharge ? "The car gives no average." : "Less than half a mile driven yet." : v >= 99 ? "Using no energy." : Levels.n(levels.metric ? Levels.other(v) : v) + " " + levels.unit() + (recharge ? " since recharge." : drive.live() ? " this drive, by the car." : " this drive, worked out here."))
                 + " Step " + (i + 1) + " of " + eff.steps + ".";
         return colors()[i];
+    }
+
+    // ---- what was found out, for the rows next to the settings it is about. They are read when the page opens ----
+    private double logged = Double.NaN;
+    private long loggedAt = -1;
+
+    String found(long now) {
+        if (loggedAt < 0 || now - loggedAt >= 60000) { logged = Kilowatch.usual(car.kilowatchLog()); loggedAt = now; }
+        boolean km = kilometers();
+        int miles = car.miles();
+        String m = driveMode.mode(s);
+        return "units_text=" + (miles == 1 ? "Miles" : miles == 0 ? "Metric" : "Not known yet")
+                + "\nkilowatch_text=" + (Double.isNaN(logged) ? "None: Kilowatch is not installed or has too few drives" : Levels.n(km ? Levels.other(logged) : logged) + (km ? " kWh/100 km" : " mi/kWh"))
+                + "\noffset_text=" + (offset.value < 0 ? "Not known yet" : offset.value + (miles == 0 ? " km/h" : " mph"))
+                + "\nbrand_text=" + Paint.brand(car.product())
+                + "\ndrive_text=" + (driveMode.known() ? driveMode.name() + ", so " + (m.equals("static") ? "Color" : m.equals("speed") ? "Speed Limit" : m.equals("off") ? "Off" : "Efficiency")
+                        : "Not known yet: change it once in the car") + "\n";
     }
 
     // ---- the page: rows that say what the settings come to. Stored by NEMESIS, so only when one changes ----

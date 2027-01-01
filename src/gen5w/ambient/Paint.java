@@ -32,15 +32,21 @@ final class Paint {
     private final int[] rgb;
     final boolean kia;
 
-    /** brand: the owner's choice, kia or hyundai, or anything else to go by product, such as CVEV.USA.0000.V015.012.260507 */
+    /** brand: the owner's choice, kia, hyundai or genesis, or anything else to go by product, such as CVEV.USA.0000.V015.012.260507 */
     Paint(String brand, String product) {
-        kia = brand.equals("kia") || !brand.equals("hyundai") && kia(product);
+        kia = brand.equals("kia") || !brand.equals("hyundai") && !brand.equals("genesis") && kia(product);
         rgb = kia ? Wheel.RGB : HYUNDAI;
     }
 
     static boolean kia(String product) {
         String m = product == null ? "" : product.trim().toUpperCase(Locale.US);
         return KIAS.contains(m.indexOf('.') > 0 ? m.substring(0, m.indexOf('.')) : m);
+    }
+
+    /** by the car's code. What colors a Genesis takes isn't known: it gets a Hyundai's */
+    static String brand(String product) {
+        String m = product == null ? "" : product.trim().toUpperCase(Locale.US);
+        return m.isEmpty() ? "Not known" : kia(m) ? "Kia" : m.matches("(IK|RG3|JK1|JX1|JW1|RS4).*") ? "Genesis" : "Hyundai";
     }
 
     /** whether two are the same to the eye; -1 is not known, and like nothing. The mark doesn't count: the light may leave it out */

@@ -28,10 +28,12 @@ def slider(title, key, lo, hi, default, unit, show, summary=None, step=1):
     add("slider", title, key, show, summary=summary, min=lo, max=hi, step=step, unit=unit, default=default)
 
 
+LATER = "Filled in when this page is opened again."
 ON, S, E, MPH = "mode!=off", "mode=speed", "mode=efficiency", "mph or km/h"
 add("choice", "Mode", "mode", choices="off:Off|static:Color|speed:Speed Limit|efficiency:Efficiency", default="off",
     summary="Off gives the car its own light back. Advanced can change the mode with the drive mode.")
 add("choice", "Units", "units", ON, choices="car:Same as the car|mi:Miles|km:Metric", default="car")
+add("info", "Detected Units", "units_text", "units=car", summary=LATER)
 C = "mode=static"
 add("choice", "Color", "static_kind", C, choices="one:One color|start:Random on start|day:Color of the day|timer:Random on a timer", default="one",
     summary="Random on start is a new one each time the car is switched on. The color of the day stays for every drive of it.")
@@ -73,6 +75,7 @@ add("choice", "Color Steps", "eff_steps", E, choices="3:3, your colors|5:5, one 
     summary="More steps mean more light changes, and possibly more wear.")
 add("heading", "Efficiency Levels", show=E)
 add("checkbox", "Use Kilowatch Average", "eff_kilowatch", E, default=0, summary="The average of all drives in Kilowatch's log.")
+add("info", "Detected Kilowatch Average", "kilowatch_text", E, summary=LATER)
 add("hidden", key="view")
 add("number", "Your Average Efficiency", "eff_average", "view=mi", min="1.0", max="8.0", step="0.1", unit="mi/kWh", default="3.8")
 add("number", "Your Average Efficiency", "eff_average_km", "view=km", min="7.0", max="60.0", step="0.1", unit="kWh/100 km", default="16.4")
@@ -96,12 +99,15 @@ add("choice", "Light Change Limit", "changes", page="advanced", default="default
     summary="The car may store every change in memory that wears out. Not confirmed, but the damage would be permanent. A flash is 4 changes, so with Flash on Change, Safe can run out quickly.")
 add("choice", "Speed Limit Offset Set in the Car", "speed_offset", S, page="advanced", choices="auto:Automatic|0:0|5:5 over|10:10 over", default="auto",
     summary="The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.")
+add("info", "Detected Offset", "offset_text", S, page="advanced", summary=LATER)
 add("slider", "Response Time", "speed_response", S, page="advanced", min=1, max=10, step=1, unit="seconds", default=1,
     summary="Before every color change but the one for over the limit, which has the Grace Period.")
-add("choice", "Car Brand", "brand", page="advanced", choices="auto:Automatic|kia:Kia|hyundai:Hyundai", default="auto",
-    summary="Kia and Hyundai lights take different colors. Pick one if the color does not change.")
+add("choice", "Car Brand", "brand", page="advanced", choices="auto:Automatic|kia:Kia|hyundai:Hyundai|genesis:Genesis (not tested)", default="auto",
+    summary="Kia and Hyundai lights take different colors. What a Genesis takes is not known: it gets Hyundai's. Pick another if the color does not change.")
+add("info", "Detected Brand", "brand_text", page="advanced", summary=LATER)
 add("checkbox", "Change by Drive Mode", "drive_on", page="advanced", default=0,
     summary="Each drive mode uses the mode picked here. The Mode on the main page shows whose settings you see. N, Custom and other drive modes, such as GT, get a row once the car has been in them.")
+add("info", "Detected Drive Mode", "drive_text", "drive_on=1", page="advanced", summary=LATER)
 for name, key, default in (("Eco", "drive_eco", "efficiency"), ("Normal", "drive_normal", "speed"), ("Sport", "drive_sport", "speed"), ("Snow", "drive_snow", "efficiency")):
     add("choice", name, key, "drive_on=1", page="advanced", default=default, choices="efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off")
 add("hidden", key="drive_seen")

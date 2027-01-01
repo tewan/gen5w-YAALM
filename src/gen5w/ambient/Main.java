@@ -24,7 +24,7 @@ public final class Main {
             System.exit(0);         // Android's binder threads would keep it running
         }
         Engine engine = new Engine(car);
-        String told = "", failed = "";
+        String told = "", failed = "", found = "";
         boolean there = false;
         for (long n = 0; ; n++) {
             try {
@@ -35,6 +35,8 @@ public final class Main {
                 if (there) engine.tick(SystemClock.elapsedRealtime());
                 String now = engine.status();
                 if (!now.equals(told)) RealCar.write(new File(RUN, "status"), told = now, false);
+                String f = there ? engine.found(SystemClock.elapsedRealtime()) : "";
+                if (!f.equals(found)) RealCar.write(new File(RUN, "page"), found = f, false);
                 if (n % 20 == 0) {
                     RealCar.write(new File(RUN, "raw"), car.raw(), false);
                     StringBuilder b = new StringBuilder();
@@ -43,9 +45,9 @@ public final class Main {
                 }
                 failed = "";
             } catch (Exception e) {
-                String f = String.valueOf(e);
-                if (!f.equals(failed)) car.log("failed: " + f);     // once, not every second
-                failed = f;
+                String w = String.valueOf(e);
+                if (!w.equals(failed)) car.log("failed: " + w);     // once, not every second
+                failed = w;
                 Thread.sleep(9000);
             }
             Thread.sleep(engine.quick() ? 250 : 1000);

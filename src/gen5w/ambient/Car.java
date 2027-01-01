@@ -30,6 +30,8 @@ interface Car {
 
     /** km/h, -1 not known */
     double speed();
+    /** the drive mode's name as the car's settings app last announced it, null before the first */
+    String driveModeName();
     /** the drive mode as the body service numbers it (DriveMode), -1 not known. Listened for from the first time this is called */
     int driveMode();
     /** the same as the system service numbers it, where N and Custom are told apart; -1 not known */
