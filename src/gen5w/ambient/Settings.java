@@ -16,7 +16,7 @@ final class Settings {
             int eq = l.indexOf('=');
             if (eq <= 0 || l.charAt(0) == '#') continue;
             v.put(l.substring(0, eq).trim(), l.substring(eq + 1).trim());
-            if (!l.startsWith("view=") && !l.contains("_text=")) owners.append(l).append('\n');
+            if (!l.startsWith("view=") && !l.startsWith("drive_seen=") && !l.contains("_text=")) owners.append(l).append('\n');
         }
         this.text = owners.toString();
     }

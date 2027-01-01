@@ -101,9 +101,12 @@ add("slider", "Response Time", "speed_response", S, page="advanced", min=1, max=
 add("choice", "Car Brand", "brand", page="advanced", choices="auto:Automatic|kia:Kia|hyundai:Hyundai", default="auto",
     summary="Kia and Hyundai lights take different colors. Pick one if the color does not change.")
 add("checkbox", "Change by Drive Mode", "drive_on", page="advanced", default=0,
-    summary="Each drive mode uses the mode picked here. The Mode on the main page then counts for other drive modes, and shows whose settings you see.")
+    summary="Each drive mode uses the mode picked here. The Mode on the main page shows whose settings you see. N, Custom and other drive modes, such as GT, get a row once the car has been in them.")
 for name, key, default in (("Eco", "drive_eco", "efficiency"), ("Normal", "drive_normal", "speed"), ("Sport", "drive_sport", "speed"), ("Snow", "drive_snow", "efficiency")):
     add("choice", name, key, "drive_on=1", page="advanced", default=default, choices="efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off")
+add("hidden", key="drive_seen")
+for bit, name, key in ((1, "N", "drive_n"), (2, "Custom", "drive_custom"), (4, "Other, such as GT", "drive_other")):
+    add("choice", name, key, "drive_seen=" + "|".join(str(i) for i in range(8) if i & bit), page="advanced", default="speed", choices="efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off")
 add("button", "Save Diagnostic Data", "report", page="advanced", summary="Writes the settings and the car's readings to this package's log.", button="Write to Log", run="bin/report.sh")
 
 p = Path(__file__).parent / "pkg/NEMESIS.data"

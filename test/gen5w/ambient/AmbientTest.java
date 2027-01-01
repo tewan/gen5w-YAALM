@@ -41,7 +41,9 @@ public final class AmbientTest {
             return 2;
         }
         int driven = -1;
+        int system = -1;
         public int driveMode() { return driven; }
+        public int systemDriveMode() { return system; }
         public String product() { return product; }
         public int[] lower() { return low == null || lowerFrom-- > 0 ? null : low.clone(); }
         public int takeLower(int[] now) { int n = 0; if (now[1] == 2) { low[1] = 1; n++; } if (now[0] != 1) { low[0] = 1; n++; } two = true; writes += n; lowerCalls++; return n; }
@@ -443,10 +445,10 @@ public final class AmbientTest {
         is("Sport, over", hex(d.car.shows), hex(RED));
         d.car.driven = DriveMode.SNOW; d.go(6, 62, 5.0);
         is("Snow: efficiency", hex(d.car.shows), hex(green));
-        d.car.driven = 7; d.go(6, 62, 5.0);
+        d.car.driven = 0; d.go(6, 62, 5.0);
         int random = d.car.shows;
-        is("another, such as GT: the one picked", d.e.status().startsWith("Another drive mode: A random color"), true);
-        d.car.driven = DriveMode.NORMAL; d.go(6, 62, 5.0); d.car.driven = 7; d.go(6, 62, 5.0);
+        is("none of them: the one picked", d.e.status().startsWith("Another drive mode: A random color"), true);
+        d.car.driven = DriveMode.NORMAL; d.go(6, 62, 5.0); d.car.driven = 0; d.go(6, 62, 5.0);
         is("the same random color as before on this drive", hex(d.car.shows), hex(random));
         w = d.car.writes;
         d.car.ready = 0; d.car.driven = DriveMode.NORMAL; d.go(20, 0, 5.0);
@@ -472,6 +474,35 @@ public final class AmbientTest {
         is("the page has the rows of the one picked", d.car.rows.get("view") + (d.car.rows.get("eff_text") != null), "mitrue");
         d = new Drive("mode=speed\n"); d.car.driven = DriveMode.ECO; d.car.sign = 60; d.go(30, 62);
         is("not turned on: no matter", hex(d.car.shows) + d.e.status().startsWith("Speed 62"), hex(WHITE) + "true");
+    }
+
+    /** body, system, and what the two come to */
+    static void specialModes() throws Exception {
+        DriveMode m = new DriveMode();
+        int[][] in = {{1, -1}, {2, 15}, {3, 0}, {3, 1}, {4, 1}, {4, 4}, {1, 1}, {0, 6}, {2, 6}, {2, 4}, {1, 13}, {-1, 2}, {-1, 15}, {6, 15}, {0, 9}, {2, 9}};
+        String[] out = {"Normal", "Sport", "Eco", "Sport", "Snow", "Snow", "Normal", "N", "N", "Custom", "Custom", "Eco", "Eco", "Another drive mode", "Another drive mode", "Sport"};
+        for (int i = 0; i < in.length; i++) {
+            m.update(i * 10000, in[i][0], in[i][1], 1); m.update(i * 10000 + 3000, in[i][0], in[i][1], 1);
+            is("body " + in[i][0] + ", system " + in[i][1], m.name(), out[i]);
+        }
+        is("all three seen", m.seen, 7);
+
+        String s = "mode=speed\nspeed_none_same=0\neff_average=3.8\ndrive_on=1\ndrive_n=efficiency\n";
+        Drive d = new Drive(s);
+        d.car.sign = 60; d.car.driven = 1; d.car.system = 0; d.go(700, 62, 5.0);
+        is("an ordinary car: no rows more", d.car.rows.get("drive_seen"), null);
+        d.car.driven = 2; d.car.system = 6; d.go(70, 62, 5.0);
+        is("N: as picked", hex(d.car.shows) + d.e.status().startsWith("N: "), hex(0x51e176) + "true");
+        is("its row", d.car.rows.get("drive_seen"), "1");
+        d.car.system = 15; d.car.driven = -1; d.go(10, 62, 5.0);
+        is("no answer for a while: stays", d.e.status().startsWith("N: "), true);
+        d.car.driven = 1; d.car.system = 0; d.go(10, 62, 5.0);
+        is("Normal again", d.e.status().startsWith("Normal: "), true);
+        d.e.settings(new Settings("drive_seen=1\n" + s.replace("drive_on=1", "drive_on=0"))); d.go(70, 62, 5.0);
+        is("turned off: the rows go, it's still known", d.car.rows.get("drive_seen"), "9");
+        d = new Drive("drive_seen=9\n" + s); d.car.driven = 1; d.go(70, 62, 5.0);
+        is("on again: the row is back", d.car.rows.get("drive_seen"), "1");
+        is("a row the package fills in is no change of the owner's", new Settings("drive_seen=1\n" + s).text.equals(new Settings(s).text), true);
     }
 
     static void modes() throws Exception {
@@ -643,7 +674,7 @@ public final class AmbientTest {
     }
 
     public static void main(String[] a) throws Exception {
-        wheel(); speed(); flash(); brightness(); colors(); brands(); driveModes(); modes(); efficiency();
+        wheel(); speed(); flash(); brightness(); colors(); brands(); driveModes(); specialModes(); modes(); efficiency();
         System.out.println(checks + " checks passed");
     }
 }

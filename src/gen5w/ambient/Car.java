@@ -30,8 +30,10 @@ interface Car {
 
     /** km/h, -1 not known */
     double speed();
-    /** the drive mode as DriveMode numbers it, -1 not known. Listened for from the first time this is called */
+    /** the drive mode as the body service numbers it (DriveMode), -1 not known. Listened for from the first time this is called */
     int driveMode();
+    /** the same as the system service numbers it, where N and Custom are told apart; -1 not known */
+    int systemDriveMode();
     /** the number the cluster tells for its sign, -1 for none. It has the offset set in the car added (Offset) */
     int sign();
     /** the car's code for that offset, -1 not readable */

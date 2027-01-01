@@ -68,6 +68,7 @@ final class Engine {
     }
 
     private final DriveMode driveMode = new DriveMode();
+    private int seenPaged = -1;
     private String picked = "";      // the mode the owner picked; mode is the one that counts now
 
     private void begin(String to) {
@@ -96,7 +97,8 @@ final class Engine {
     void tick(long now) throws Exception {
         int ready = car.ready();
         if (s.on("drive_on", false) && !picked.equals("off")) {
-            driveMode.update(now, car.driveMode(), ready);
+            int body = car.driveMode(), system = car.systemDriveMode();
+            if (driveMode.update(now, body, system, ready)) car.log("drive mode: " + driveMode.name() + " (" + body + " and " + system + ")");
             if (!ours && driveMode.waiting(now)) { status = "Waiting for the car to say it."; return; }
             String to = driveMode.mode(s);
             if (!to.equals(mode)) begin(to);
@@ -419,6 +421,11 @@ final class Engine {
             String c = String.format("#%06x", Wheel.RGB[color.color()]);
             if (!c.equals(saved) && car.page("start_text", c)) saved = c;
         }
+        // 8 more with the option off: so its rows are hidden, and it is still known which there are
+        int had = (int) s.number("drive_seen", 0);
+        driveMode.seen |= had & 7;
+        int rows = driveMode.seen | (s.on("drive_on", false) ? 0 : 8);
+        if (rows != had && driveMode.seen != 0 && rows != seenPaged && car.page("drive_seen", "" + rows)) seenPaged = rows;
         String view = "", text = "", key = null;
         boolean km = kilometers();
         // the page shows the settings of the mode that was picked, whatever the drive mode makes of it
