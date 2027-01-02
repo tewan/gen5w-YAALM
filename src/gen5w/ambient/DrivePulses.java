@@ -8,6 +8,8 @@ import android.os.Parcelable;
 import android.os.RemoteException;
 import android.os.SystemClock;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +29,11 @@ final class DrivePulses extends Binder {
     private long tried = -AGAIN_MS;
     private volatile String wrong = "not asked";
     private volatile int count, last = -1;
+    private int failed;
+    private volatile Process log;
+
+    /** without a name of its own, Android's asInterface fails on a binder */
+    DrivePulses() { attachInterface(null, CALLBACK); }
 
     /** those since the last time: when, in Android's running time, and its number */
     List<long[]> take() {
@@ -38,7 +45,7 @@ final class DrivePulses extends Binder {
         }
     }
 
-    String told() { return count + " heard, last " + last + (wrong.isEmpty() ? "" : " (" + wrong + ")"); }
+    String told() { return count + " heard" + (log == null ? "" : " in the system log") + ", last " + last + (wrong.isEmpty() ? "" : " (" + wrong + ")"); }
 
     private void listen() {
         long now = SystemClock.elapsedRealtime();
@@ -63,11 +70,57 @@ final class DrivePulses extends Binder {
             if (Boolean.FALSE.equals(m.invoke(service, args))) throw new IllegalStateException("refused");
             car = b;
             wrong = "";
+            failed = 0;
+            if (log != null) { log.destroy(); log = null; }
             // a car that keeps its mode there: what it is now. 0 can be "nothing chosen just now" as well
             int v = of(Class.forName(SERVICE).getMethod("getIndividualDriveMode").invoke(service));
             if (v > 0) add(v);
         } catch (Throwable t) {
             wrong = String.valueOf(t.getCause() == null ? t : t.getCause());
+            if (++failed >= 3 && log == null) follow();
+        }
+    }
+
+    private static final String LINE = "SYS_DRIVE_MODE_DATA_M_RESP: ";
+
+    /** where the service can't be listened to: it writes each report to the system's log as well */
+    private void follow() {
+        try {
+            final Process p = new ProcessBuilder("/system/bin/logcat", "-v", "time", "-b", "system", "-b", "main", "-s", "SystemService:D").redirectErrorStream(true).start();
+            log = p;
+            final long began = System.currentTimeMillis();
+            Thread t = new Thread() {
+                @Override public void run() {
+                    try {
+                        BufferedReader in = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
+                        for (String l; (l = in.readLine()) != null; ) {
+                            int v = inLog(l);
+                            long at = v < 0 ? -1 : RealCar.logTime(l);
+                            if (at >= began) add(v, SystemClock.elapsedRealtime() - Math.max(0, System.currentTimeMillis() - at));
+                        }
+                    } catch (Exception e) {
+                        wrong = String.valueOf(e);
+                    }
+                    p.destroy();
+                    if (log == p) log = null;
+                }
+            };
+            t.setDaemon(true);
+            t.start();
+        } catch (Exception e) {
+            wrong = String.valueOf(e);
+        }
+    }
+
+    /** the number in such a line: the third, where the second says that it is valid. -1 for another line */
+    static int inLog(String line) {
+        int i = line.indexOf(LINE);
+        if (i < 0) return -1;
+        String[] f = line.substring(i + LINE.length()).trim().split("\\s+");
+        try {
+            return f.length < 3 || Integer.decode(f[1]) == 0 ? -1 : Integer.decode(f[2]);
+        } catch (NumberFormatException e) {
+            return -1;
         }
     }
 
@@ -76,11 +129,13 @@ final class DrivePulses extends Binder {
         return mode.getClass().getField("mCurrentDrviceMode").getByte(mode) & 0xff;        // spelled so
     }
 
-    private void add(int v) {
+    private void add(int v) { add(v, SystemClock.elapsedRealtime()); }
+
+    private void add(int v, long at) {
         last = v;
         count++;
         synchronized (heard) {
-            heard.add(new long[] { SystemClock.elapsedRealtime(), v });
+            heard.add(new long[] { at, v });
             if (heard.size() > 100) heard.remove(0);
         }
     }

@@ -39,6 +39,8 @@ final class Engine {
     Engine(Car car) {
         this.car = car;
         offset.load(car.offset());
+        driveKept = car.keptDriveMode();
+        driveMode.load(driveKept);
     }
 
     void settings(Settings n) {
@@ -421,9 +423,10 @@ final class Engine {
 
     // ---- the drive mode. Also heard without the option, to know it once that is turned on ----
     private long heardAt = -1, readySince = -1;
-    private String heard = "";
+    private String heard = "", driveKept;
 
-    private void hearDriveMode(long now, int ready) {
+    private void hearDriveMode(long now, int ready) throws Exception {
+        if (wasReady == 0 && ready == 1) driveMode.restart();
         if (ready == 0) readySince = -1;
         else if (readySince < 0) readySince = now;
         for (long[] e : car.driveModes()) {
@@ -440,6 +443,8 @@ final class Engine {
             heard = "";
         }
         if (driveMode.update(now, readySince < 0 ? -1 : car.driveMode())) car.log("drive mode: " + driveMode.name());
+        String k = driveMode.keep();
+        if (k != null && !k.equals(driveKept)) car.keepDriveMode(driveKept = k);
     }
 
     // ---- the Status page and the range. NEMESIS reads them when the page opens ----
@@ -458,7 +463,7 @@ final class Engine {
         int miles = car.miles();
         String range = range(limit);
         return "now_text=" + status()
-                + "\ndrive_text=" + (driveMode.known() ? driveMode.name() + (on ? ", so " + title(driveMode.mode(s)) : ". Change by Drive Mode is off") : "Not known yet: change it once in the car")
+                + "\ndrive_text=" + (driveMode.known() ? driveMode.name() + (driveMode.guessed() ? " since the start" : "") + (on ? ", so " + title(driveMode.mode(s)) : ". Change by Drive Mode is off") : "Not known yet: change it once in the car")
                 + "\nspeed_text=" + range + "\nlimit_text=" + range
                 + "\noffset_text=" + (offset.value < 0 ? "Not known yet" : offset.value + (miles == 0 ? " km/h" : " mph"))
                 + "\ntrip_text=This drive: " + perUnit(drive.live() ? drive.now() : eff.now(), km) + ". Since recharge: " + perUnit(car.clusterAverage(), km)

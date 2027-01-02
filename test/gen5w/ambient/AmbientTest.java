@@ -45,6 +45,9 @@ public final class AmbientTest {
         final java.util.List<long[]> pulses = new java.util.ArrayList<long[]>();
         final java.util.List<String> logged = new java.util.ArrayList<String>();
         public java.util.List<long[]> driveModes() { java.util.List<long[]> l = new java.util.ArrayList<long[]>(pulses); pulses.clear(); return l; }
+        String driveKept;
+        public String keptDriveMode() { return driveKept; }
+        public void keepDriveMode(String s) { driveKept = s; }
         public String drivePopup(long since) { return popup; }
         public int driveMode() { return driven; }
         public String product() { return product; }
@@ -82,7 +85,7 @@ public final class AmbientTest {
         Engine e = new Engine(car);
         long t = 100000;
         Drive(String s) { e.settings(new Settings(s)); }
-        /** the button as an EV6 tells it: the number, and 0 a tenth of a second later. Normal is a 0 alone, or twice */
+        /** the button as an EV6 tells it: the number, and 0 a tenth of a second later */
         void press(int number) { car.pulses.add(new long[] {t + 100, number}); car.pulses.add(new long[] {t + 200, 0}); }
         void quarters(int n) throws Exception { for (int i = 0; i < n; i++) { car.wall += 250; e.tick(t += 250); } }
         /** seconds at a speed, using so many mi/kWh */
@@ -494,31 +497,39 @@ public final class AmbientTest {
         is("nothing heard: the one picked", d.e.status().startsWith("Drive mode not known: Speed"), true);
         is("and the page says what to do", d.e.found(0).contains("drive_text=Not known yet: change it once in the car\n"), true);
         int w = d.car.writes;
-        d.press(2); d.go(5, 62, 5.0);
+        d.press(2); d.go(5, 62, 5.0);           // the user's log of 01-02 06:31: 2, 6, 2, 1, 3
         is("Eco, for a tenth of a second", d.e.status().matches("Eco: [45]\\.[09] mi/kWh.*") + hex(d.car.shows) + (d.car.writes - w), "true" + hex(0x51e176) + 1);
         is("the page has it", d.e.found(0).contains("drive_text=Eco, so Efficiency\n"), true);
         is("the log has what was heard", d.car.logged.contains("drive mode heard: 2, 0, no popup"), true);
-        d.go(600, 62, 5.0);
-        is("the 0 after it is not Normal", d.e.status().startsWith("Eco: "), true);
-        d.press(0); d.go(5, 62, 5.0);
-        is("Normal, which is 0 itself", d.e.status().startsWith("Normal: Speed 62") + hex(d.car.shows), "true" + hex(WHITE));
-        d.press(1); d.go(5, 62, 5.0); is("Sport", d.e.status().startsWith("Sport: Speed 62"), true);
-        d.press(3); d.go(5, 62, 5.0); is("Snow", d.e.status().startsWith("Snow: "), true);
+        d.press(6); d.go(5, 62, 5.0); is("Snow", d.e.status().startsWith("Snow: ") + "" + d.car.rows.get("drive_seen"), "truenull");
+        d.press(2); d.go(600, 62, 5.0); is("Eco again, and it stays", d.e.status().startsWith("Eco: "), true);
+        d.press(1); d.go(5, 62, 5.0);
+        is("Normal", d.e.status().startsWith("Normal: Speed 62") + hex(d.car.shows), "true" + hex(WHITE));
+        d.press(3); d.go(5, 62, 5.0); is("Sport", d.e.status().startsWith("Sport: Speed 62"), true);
         w = d.car.writes;
-        d.press(2); d.go(1, 62, 5.0); d.press(0); d.go(1, 62, 5.0); d.press(1); d.go(1, 62, 5.0); d.press(3); d.go(6, 62, 5.0);
+        d.press(2); d.go(1, 62, 5.0); d.press(1); d.go(1, 62, 5.0); d.press(3); d.go(6, 62, 5.0);
         is("all the way around: nothing", d.car.writes, w);
-        d.car.pulses.add(new long[] {d.t + 10, 2}); d.car.pulses.add(new long[] {d.t + 110, 0}); d.car.pulses.add(new long[] {d.t + 500, 0}); d.car.pulses.add(new long[] {d.t + 600, 0});
+        for (int k = 0; k < 6; k++) d.car.pulses.add(new long[] {d.t + 10 + k * 150, new int[] {3, 0, 2, 0, 1, 0}[k]});
         d.go(5, 62, 5.0);
-        is("Eco and Normal within one look", d.e.status().startsWith("Normal: "), true);
-        d.car.popup = "split_bg_mode_sport_suv_ev"; d.press(0); d.go(5, 62, 5.0);
+        is("three within one look: the last", d.e.status().startsWith("Normal: "), true);
+        d.car.pulses.add(new long[] {d.t + 10, 0}); d.go(5, 62, 5.0);
+        is("a 0 alone says nothing here", d.e.status().startsWith("Normal: "), true);
+        d.car.popup = "split_bg_mode_sport_n_suv_ev"; d.press(9); d.go(5, 62, 5.0);
         is("the popup's picture is right", d.e.status().startsWith("Sport: "), true);
         d.car.popup = "split_bg_gtmode_suv_ev"; d.press(9); d.go(70, 62, 5.0);
         is("GT by its picture, and its row", d.e.status().startsWith("GT: Speed") + d.car.rows.get("drive_seen"), "true4");
         d.car.popup = null;
-        d.press(2); d.go(5, 62, 5.0);
-        d.car.ready = 0; d.press(1); d.go(20, 0, 5.0);
+        d.press(3); d.go(5, 62, 5.0);
+        d.car.ready = 0; d.press(2); d.go(20, 0, 5.0);
         d.car.ready = 1; d.press(0); d.go(20, 0, 5.0);
-        is("what comes as the car is off or wakes up is no choice", d.e.status().startsWith("Eco: "), true);
+        is("off in Sport: Normal at the next start", d.e.found(0).contains("drive_text=Normal since the start, so Speed Limit\n"), true);
+        d.press(2); d.go(5, 62, 5.0);
+        d.restart(s); d.go(1, 0, 5.0);
+        is("off in Eco: Eco, from the first moment", d.e.status().startsWith("Eco: ") + "" + d.e.found(0).contains("drive_text=Eco since the start, so Efficiency\n"), "truetrue");
+        d.press(3); d.go(5, 62, 5.0); d.restart(s); d.go(1, 0, 5.0);
+        is("the head unit restarted after Sport: Normal", d.e.status().startsWith("Normal: "), true);
+        d.press(2); d.go(5, 62, 5.0);
+        is("heard now, no longer since the start", d.e.found(0).contains("drive_text=Eco, so"), true);
 
         d = new Drive(s); d.car.sign = 60; d.go(700, 62, 5.0);          // an Elantra N keeps it
         d.car.pulses.add(new long[] {d.t, 6}); d.go(70, 62, 5.0);
@@ -532,7 +543,7 @@ public final class AmbientTest {
         is("Custom", d.e.status().startsWith("Custom: "), true);
         d.e.settings(new Settings("drive_seen=3\n" + s.replace("drive_on=1", "drive_on=0"))); d.go(70, 62, 5.0);
         is("turned off: the rows go, it's still known", d.car.rows.get("drive_seen") + d.e.status().startsWith("Speed 62"), "11true");
-        d.press(2); d.go(6, 62, 5.0);
+        d.car.pulses.add(new long[] {d.t, 2}); d.go(6, 62, 5.0);
         is("the Status page still knows it", d.e.found(0).contains("drive_text=Eco. Change by Drive Mode is off\n"), true);
         d.e.settings(new Settings("drive_seen=11\n" + s)); d.go(70, 62, 5.0);
         is("on again: known at once, the rows are back", d.e.status().startsWith("Eco: ") + d.car.rows.get("drive_seen"), "true3");
@@ -543,6 +554,10 @@ public final class AmbientTest {
         d.car.sign = -1;
         d = new Drive("mode=efficiency\n"); d.car.sign = 45; d.car.offset = 0; d.go(700, 45, 4.0);
         is("also with another mode", d.e.found(0).contains("limit_text=Detected limit: 45 mph. Below at 34 or less, over at 51 or more.\n"), true);
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS");
+        long at = 1000 * (System.currentTimeMillis() / 1000) + 190;
+        is("the time of a line in the system log", RealCar.logTime(f.format(new java.util.Date(at)) + " D/SystemService(  836): x"), at);
+        is("a line without one", RealCar.logTime("--------- beginning of /dev/log/main"), -1L);
         is("brands", Paint.brand("CVEV.USA.0000.V015.012.260507") + Paint.brand("NEEV.USA.1") + Paint.brand("IKFL.CAN.0000.V016.010.260903") + Paint.brand(""), "KiaHyundaiGenesisNot known");
         is("a Genesis gets Hyundai's", new Paint("genesis", "CVEV.USA").kia || new Paint("auto", "IKFL.CAN").kia, false);
         for (String l : d.e.found(0).split("\n")) is("a row's line: " + l, l.matches("[a-z]+_text=.{1,255}"), true);

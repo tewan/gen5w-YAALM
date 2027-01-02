@@ -32,6 +32,9 @@ interface Car {
     double speed();
     /** what the system service told of the drive mode since the last time: when and its number (DriveMode) */
     java.util.List<long[]> driveModes();
+    /** what keepDriveMode kept, null for none */
+    String keptDriveMode();
+    void keepDriveMode(String s) throws Exception;
     /** the name of the picture the car took for its drive mode popup at that time or after, null for none */
     String drivePopup(long since);
     /** the drive mode as the body service numbers it, -1 not known */

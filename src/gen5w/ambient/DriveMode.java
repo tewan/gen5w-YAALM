@@ -2,11 +2,13 @@
 package gen5w.ambient;
 
 /**
- * Which of YAALM's modes goes with the car's drive mode, where the owner wants that. The system service numbers it
- * 0 Normal, 1 Sport, 2 Eco, 3 Snow, 4 and 13 Custom, 6 N, 15 no answer. 2 and 3 were seen on the EV6 this was made for, the
- * others but 3 by Gen5WLauncher (DVWburner) on an Elantra N. An EV6 says a mode only as it is chosen and goes back to 0 a tenth
- * of a second later; an Elantra N keeps it. So the 0 that soon follows another number is no mode, and any other 0 is Normal.
+ * Which of YAALM's modes goes with the car's drive mode, where the owner wants that. The system service numbers it in two ways:
+ *   an EV6 (2022, US) says a mode only as it is chosen, and 0 one or two tenths of a second later:
+ *     1 Normal, 2 Eco, 3 Sport, and 6, which is most likely Snow: it came without a popup, as the button was held
+ *   an Elantra N keeps the number (known from DVWburner's Gen5WLauncher): 0 Normal, 1 Sport, 2 Eco, 4 and 13 Custom, 6 N
+ * 15 is no answer. So a 0 soon after another number tells which kind of car it is.
  * The picture the car takes for its popup has the mode in its name. Where there is one, it is right.
+ * A car of the first kind doesn't say its mode at a start. By the EV6's manual that is Eco where it was Eco, and Normal after any other.
  * The body service has numbers of its own, 1 Normal, 2 Sport, 3 Eco, 4 Snow. An EV6 never says any: only for a car without the first.
  */
 final class DriveMode {
@@ -20,12 +22,15 @@ final class DriveMode {
 
     private int now = -1, next = -1, body = -1;
     private long since, pulseAt = -1;
-    private boolean told, gt;
+    private int pulse;
+    private boolean told, gt, pulses, guessed;
     /** the special ones this car has been in: 1 N, 2 Custom, 4 another. Only those have a row on the page */
     int seen;
 
-    private static int ofSystem(int n) {
-        return n == 0 ? NORMAL : n == 1 ? SPORT : n == 2 ? ECO : n == 3 ? SNOW : n == 6 ? N : n == 4 || n == 13 ? CUSTOM : n < 0 || n == 15 ? -1 : OTHER;
+    private static int ofPulse(int n) { return n == 1 ? NORMAL : n == 2 ? ECO : n == 3 ? SPORT : n == 4 || n == 6 ? SNOW : OTHER; }
+
+    private static int ofKept(int n) {
+        return n == 0 ? NORMAL : n == 1 ? SPORT : n == 2 ? ECO : n == 6 ? N : n == 4 || n == 13 ? CUSTOM : n < 0 || n == 15 ? -1 : OTHER;
     }
 
     /** of a name such as ECO, or of the car's picture for it, such as split_bg_mode_eco_n_sedan_ev. -1 for none */
@@ -39,19 +44,40 @@ final class DriveMode {
         return s.contains("SPORT") ? SPORT : s.matches("(.*_)?ECO.*") ? ECO : s.contains("NORMAL") || s.contains("COMFORT") || s.contains("COMPORT") ? NORMAL : OTHER;
     }
 
-    /** a number from the system service, with its time. Whether it is a mode */
+    /** a number from the system service, with its time. Whether it is a choice of the driver's */
     boolean hear(long t, int number) {
-        int m = ofSystem(number);
-        if (m < 0) return false;
-        if (number == 0 && pulseAt >= 0 && t - pulseAt <= PULSE_MS) {
-            pulseAt = -1;
-            return false;
-        }
-        pulseAt = number == 0 ? -1 : t;
+        if (number < 0 || number == 15) return false;
         told = true;
-        next = m;
+        if (number == 0) {
+            if (pulseAt >= 0 && t - pulseAt <= PULSE_MS) {
+                pulses = true;
+                next = ofPulse(pulse);
+                pulseAt = -1;
+                return false;
+            }
+            if (pulses) return false;
+        }
+        pulse = number;
+        pulseAt = number == 0 ? -1 : t;
+        next = pulses ? ofPulse(number) : ofKept(number);
         since = t;
         return true;
+    }
+
+    /** for the next start: only a car that doesn't say it then needs it. null for nothing to keep */
+    String keep() { return !pulses || now < 0 ? null : now == ECO ? "eco" : "normal"; }
+
+    void load(String kept) {
+        if (kept == null) return;
+        pulses = told = guessed = true;
+        now = next = kept.trim().equals("eco") ? ECO : NORMAL;
+    }
+
+    /** the car is switched on again */
+    void restart() {
+        if (!pulses || now < 0) return;
+        load(keep());
+        pulseAt = -1;
     }
 
     /** the name of the popup's picture for what was heard last; null for none */
@@ -71,12 +97,18 @@ final class DriveMode {
             since = t;
             if (now < 0) now = next;
         }
-        if (next >= 0 && t - since >= KEPT_MS) now = next;
+        if (next >= 0 && t - since >= KEPT_MS) {
+            if (next != now) guessed = false;
+            now = next;
+        }
         if (now >= N) seen |= 1 << now - N;
         return now != was;
     }
 
     String name() { return now < 0 ? "Drive mode not known" : now == OTHER && gt ? "GT" : NAMES[now]; }
+
+    /** as it must be since the start, not heard yet */
+    boolean guessed() { return guessed; }
 
     boolean known() { return now >= 0; }
 

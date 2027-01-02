@@ -31,7 +31,7 @@ final class RealCar implements Car {
     /** a service that isn't there, or failed, is looked for again only after this */
     private static final long REST_MS = 10000;
 
-    private final File kept, offset;
+    private final File kept, offset, driveKept;
     private final int askLight, setConfig, setColor;
     private final Source speed = new Source("tm_hscan_service", "com.hkmc.telematics.hscan.tm_interface.ITM_HSCANService$Stub",
             "/system/framework/com.hkmc.ext.hcan.jar", "getCarSpeed", new Class<?>[] { byte.class }, (byte) 0);
@@ -41,6 +41,7 @@ final class RealCar implements Car {
     RealCar(File dir) throws Exception {
         kept = new File(dir, "saved");
         offset = new File(dir, "offset");
+        driveKept = new File(dir, "drivemode");
         while (find(LIGHT) == null) Thread.sleep(2000);       // the car's services come up after Android
         askLight = number(LIGHT_IF, "requestSMLStatus", void.class);
         setConfig = number(LIGHT_IF, "setSMLConfiguration", void.class, int.class, int.class);
@@ -297,6 +298,14 @@ final class RealCar implements Car {
 
     @Override public java.util.List<long[]> driveModes() { return pulses.take(); }
 
+    /** when a line of logcat -v time was written, -1 for another kind of line */
+    static long logTime(String line) {
+        if (line.length() < 18) return -1;
+        java.util.Date d = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US)
+                .parse(java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) + "-" + line.substring(0, 18), new java.text.ParsePosition(0));
+        return d == null ? -1 : d.getTime();
+    }
+
     private static final String PICTURE = "status.mDriveModeImg";
 
     /** The right part of the screen writes it to the system's log. Read only after the drive mode changed. */
@@ -304,16 +313,12 @@ final class RealCar implements Car {
         String last = null;
         try {
             long from = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - since) - 300;
-            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US);
-            String year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) + "-";
             Process p = new ProcessBuilder("/system/bin/logcat", "-d", "-v", "time", "-b", "system", "-b", "main", "-s", "SplitScreenViewDriveMode:D").redirectErrorStream(true).start();
             try {
                 BufferedReader in = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
                 for (String l; (l = in.readLine()) != null; ) {
                     int at = l.indexOf(PICTURE);
-                    if (at < 18) continue;
-                    java.util.Date d = f.parse(year + l.substring(0, 18), new java.text.ParsePosition(0));
-                    if (d != null && d.getTime() >= from) last = l.substring(at + PICTURE.length()).trim();
+                    if (at >= 18 && logTime(l) >= from) last = l.substring(at + PICTURE.length()).trim();
                 }
                 p.waitFor();
             } finally {
@@ -410,6 +415,10 @@ final class RealCar implements Car {
     @Override public String offset() { return read(offset); }
 
     @Override public void keepOffset(String s) throws Exception { put(offset, s); }
+
+    @Override public String keptDriveMode() { return read(driveKept); }
+
+    @Override public void keepDriveMode(String s) throws Exception { put(driveKept, s); }
 
     private static void put(File f, String s) throws IOException {
         if (s == null) {
