@@ -28,7 +28,32 @@ public final class AmbientTest {
         List<Integer> sent = new ArrayList<Integer>();
         int writes;
         public int[] light() { return answers ? new int[] { shows, drive, bright, dim } : null; }
-        public void color(int rgb) { sent.add(rgb); writes++; if (!deaf) shows = rgb; }
+        String product = "CVEV.USA.0000.V015.012.260507";
+        int[] low;              // the lower light's settings; null: none
+        int lowerCalls, lowerFrom;
+        boolean two;
+        public int color(int rgb) {
+            sent.add(rgb); writes++; if (!deaf) shows = rgb;
+            if (!two) return 1;
+            writes++; lowerCalls++;
+            int m = (rgb >> 24) << 8;
+            low[2] = (rgb >> 16 & 255) + m; low[3] = (rgb >> 8 & 255) + m; low[4] = (rgb & 255) + m;
+            return 2;
+        }
+        int driven = -1;
+        String popup;
+        final java.util.List<long[]> pulses = new java.util.ArrayList<long[]>();
+        final java.util.List<String> logged = new java.util.ArrayList<String>();
+        public java.util.List<long[]> driveModes() { java.util.List<long[]> l = new java.util.ArrayList<long[]>(pulses); pulses.clear(); return l; }
+        String driveKept;
+        public String keptDriveMode() { return driveKept; }
+        public void keepDriveMode(String s) { driveKept = s; }
+        public String drivePopup(long since) { return popup == null ? "" : popup; }
+        public int driveMode() { return driven; }
+        public String product() { return product; }
+        public int[] lower() { return low == null || lowerFrom-- > 0 ? null : low.clone(); }
+        public int takeLower(int[] now) { int n = 0; if (now[1] == 2) { low[1] = 1; n++; } if (now[0] != 1) { low[0] = 1; n++; } two = true; writes += n; lowerCalls++; return n; }
+        public void giveLowerBack(int[] own) { two = false; low = own.clone(); lowerCalls++; }
         public void driveModeColor(boolean on) { drive = on ? 2 : 1; writes++; }
         List<Integer> levels = new ArrayList<Integer>();
         public void brightness(int raw) { bright = raw; levels.add(raw); writes++; }
@@ -52,7 +77,7 @@ public final class AmbientTest {
         public String kilowatchLog() { return log; }
         public String kept() { return kept; }
         public void keep(String s) { kept = s; }
-        public void log(String s) { }
+        public void log(String s) { logged.add(s); }
     }
 
     static final class Drive {
@@ -60,6 +85,8 @@ public final class AmbientTest {
         Engine e = new Engine(car);
         long t = 100000;
         Drive(String s) { e.settings(new Settings(s)); }
+        /** the button as an EV6 tells it: the number, and 0 a tenth of a second later */
+        void press(int number) { car.pulses.add(new long[] {t + 100, number}); car.pulses.add(new long[] {t + 200, 0}); }
         void quarters(int n) throws Exception { for (int i = 0; i < n; i++) { car.wall += 250; e.tick(t += 250); } }
         /** seconds at a speed, using so many mi/kWh */
         void go(int seconds, double mph, double eff) throws Exception {
@@ -127,7 +154,7 @@ public final class AmbientTest {
 
         d = new Drive("mode=speed\nspeed_over_match=1\nspeed_over=20\n");       // the code stays 0, as in the owner's car
         d.car.code = 0; d.car.offset = 5; d.go(10, 0);
-        is("matching: the page", d.car.rows.get("speed_text"), "Posted 60: below at 49 or less, within 50 to 65, over at 66 or more. Car's offset: 5");
+        is("matching: the page", d.car.rows.get("speed_text"), "No limit detected. At 60, for example: below at 49 or less, over at 66 or more.");
         d.car.sign = 60; d.go(60, 65); is("matching 5, 65", hex(d.car.shows), hex(WHITE));
         d.go(7, 66); is("matching 5, 66", hex(d.car.shows), hex(RED));
         d.car.offset = 10; d.car.sign = 0; d.go(10, 45);
@@ -161,7 +188,7 @@ public final class AmbientTest {
         d.car.sign = 100; d.car.miles = 0;
         d.go(60, 105 / 1.609344); is("105 km/h", hex(d.car.shows), hex(WHITE));
         d.go(8, 106 / 1.609344); is("106 km/h", hex(d.car.shows), hex(RED));
-        is("the page, metric", d.car.rows.get("speed_text"), "Posted 100: below at 89 or less, within 90 to 105, over at 106 or more. Car's offset: not known yet");
+        is("the page, metric", d.car.rows.get("speed_text"), "Detected limit: 100 km/h. Below at 89 or less, over at 106 or more.");
         d = new Drive("mode=speed\nunits=km\n");      // metric here, miles in the car
         d.car.sign = 60;
         d.go(60, 101.5 / 1.609344); is("60 mph is 97 km/h: 102", hex(d.car.shows), hex(WHITE));
@@ -357,6 +384,194 @@ public final class AmbientTest {
         d.car.ready = 0; d.go(120, 0); is("not with the car off", d.car.levels, "[]");
     }
 
+    static boolean hyundai(int c) { for (int x : Paint.HYUNDAI) if (x == c) return true; return false; }
+
+    static void brands() throws Exception {
+        is("EV6", new Paint("auto", "CVEV.USA.0000.V015.012.260507").kia, true);
+        is("Niro EV", new Paint("auto", "SG2EV.CAN.S5W_M.V015").kia, true);
+        for (String p : new String[] { "CEEV.USA.0000.V015.012.260507", "NEEV.USA.X", "NEEV23SE.USA.X", "", null }) is("no Kia " + p, new Paint("auto", p).kia, false);
+        is("by hand", new Paint("kia", "NEEV.USA.X").kia + " " + new Paint("hyundai", "CVEV.USA.X").kia, "true false");
+        Paint h = new Paint("hyundai", ""), k = new Paint("kia", "");
+        for (int i = 0; i < 64; i++) is("a Kia's as they are", k.rgb(i), Wheel.RGB[i]);
+        java.util.Set<Integer> looks = new java.util.HashSet<Integer>();
+        for (int i : ColorMode.ALL) { looks.add(h.rgb(i)); is("found again", h.find(h.rgb(i)), i); is("without the mark", h.find(h.rgb(i) & 0xffffff), i); }
+        is("27 different ones", looks.size(), 27);
+        for (int steps = 3; steps <= 7; steps += 2) {
+            looks.clear();
+            for (int i : Wheel.blend(22, 30, 47, steps)) looks.add(h.rgb(i));
+            is("steps all different", looks.size(), steps);
+        }
+
+        String[] all = { "mode=static\nstatic_kind=timer\nstatic_every=1\nstatic_from=all\n", "mode=speed\nspeed_grace=0\nspeed_flash=always\nspeed_none_same=0\n", "mode=efficiency\neff_steps=7\neff_average=3.8\n" };
+        for (String s : all) for (int car = 0; car < 3; car++) {
+            Drive d = new Drive("mode=off\n");
+            if (car > 0) d.car.product = car == 1 ? "NEEV.USA.X" : "CEEV.USA.X";
+            int[] owners = { 2, 2, 301, 302, 303 };
+            if (car == 2) { d.car.low = owners.clone(); d.car.lowerFrom = 2; }     // it says so half a minute late
+            d.car.shows = 0x1b7e4fc; d.car.drive = 2;
+            d.e = new Engine(d.car); d.e.settings(new Settings(s));
+            for (int i = 0; i < 40; i++) { d.car.sign = 25 + i % 4 * 10; d.go(60, 20 + i % 50, 2 + i % 7 * .6); }
+            for (int c : d.car.sent) is("only its own colors", car == 0 ? Wheel.find(c) >= 0 : hyundai(c), true);
+            if (car < 2) is("one light: the lower one's settings aren't touched", d.car.lowerCalls, 0);
+            else {
+                int c = d.car.shows, m = (c >> 24) << 8;
+                is("both the same", d.car.low[0] + " " + d.car.low[1] + " " + d.car.low[2] + " " + d.car.low[3] + " " + d.car.low[4],
+                        "1 1 " + ((c >> 16 & 255) + m) + " " + ((c >> 8 & 255) + m) + " " + ((c & 255) + m));
+                is("kept", d.car.kept.split(" ").length, 10);
+                if (s.startsWith("mode=eff")) { int w = d.car.writes; d.car.two = false; d.restart(s); d.car.mph = 0; d.e.tick(d.t += 1000); is("a restart sends nothing", d.car.writes, w); }
+            }
+            is("counted", d.car.writes - d.e.budget.used < 3 || d.e.budget.used < 3, true);
+            d.e.settings(new Settings("mode=off\n")); d.go(2, 0);
+            is("off: the owner's preset, with its mark", hex(d.car.shows) + d.car.drive, hex(0x1b7e4fc) + "2");
+            if (car == 2) is("off: the lower light's", java.util.Arrays.toString(d.car.low), java.util.Arrays.toString(owners));
+            if (car == 2) { d.e.settings(new Settings(s)); d.go(60, 0); Engine.giveBack(d.car); is("uninstalled", java.util.Arrays.toString(d.car.low), java.util.Arrays.toString(owners)); }
+        }
+        Drive d = new Drive("mode=static\n"); d.car.product = "CEEV.USA.X"; d.car.low = new int[] { 1, 1, 485, 498, 506 }; d.e = new Engine(d.car); d.e.settings(new Settings("mode=static\nstatic_color=#ffffff\n"));
+        d.go(7200, 30);
+        is("one color, two lights: written once", d.car.sent.size(), 1);
+        is("white is the car's own preset", hex(d.car.shows), "1e5f2fa");
+    }
+
+    static void driveModes() throws Exception {
+        String s = "mode=static\nstatic_kind=start\ndrive_on=1\ndrive_other=static\neff_average=3.8\nspeed_none_same=0\n";
+        int green = 0x51e176;
+        Drive d = new Drive(s);
+        d.car.sign = 60; d.car.driven = DriveMode.ECO;
+        d.go(600, 62, 5.0);
+        is("Eco: efficiency", hex(d.car.shows), hex(green));
+        is("it says so", d.e.status().startsWith("Eco: 5.0 mi/kWh"), true);
+        is("nothing else before it", d.car.sent.size() <= 2, true);
+        int w = d.car.writes;
+        d.car.driven = DriveMode.NORMAL; d.go(1, 62, 5.0); d.car.driven = DriveMode.SPORT; d.go(1, 62, 5.0); d.car.driven = DriveMode.SNOW; d.go(1, 62, 5.0); d.car.driven = DriveMode.ECO; d.go(20, 62, 5.0);
+        is("through all of them and back: nothing", d.car.writes, w);
+        d.car.driven = DriveMode.NORMAL; d.go(6, 62, 5.0);
+        is("Normal: speed", hex(d.car.shows) + (d.car.writes - w), hex(WHITE) + 1);
+        d.car.driven = DriveMode.ECO; d.go(20, 62, 5.0); w = d.car.writes;
+        d.car.driven = DriveMode.SPORT; d.go(6, 40, 5.0);
+        is("Sport, below: straight there", hex(d.car.shows) + (d.car.writes - w), hex(BLUE) + 1);
+        d.go(20, 70, 5.0);
+        is("Sport, over", hex(d.car.shows), hex(RED));
+        d.car.driven = DriveMode.SNOW; d.go(6, 62, 5.0);
+        is("Snow: efficiency", hex(d.car.shows), hex(green));
+        d.car.driven = 7; d.go(6, 62, 5.0);
+        int random = d.car.shows;
+        is("another one", d.e.status().startsWith("Another drive mode: A random color"), true);
+        d.car.driven = DriveMode.NORMAL; d.go(6, 62, 5.0); d.car.driven = 7; d.go(6, 62, 5.0);
+        is("the same random color as before on this drive", hex(d.car.shows), hex(random));
+        w = d.car.writes;
+        d.car.ready = 0; d.car.driven = DriveMode.NORMAL; d.go(20, 0, 5.0);
+        is("with the car off it stays", d.car.writes, w);
+
+        d = new Drive(s + "drive_eco=off\ndrive_sport=static\n");
+        d.car.sign = 60; d.car.driven = DriveMode.ECO; d.go(20, 62);
+        is("Eco off: the owner's", d.car.writes, 0);
+        d.car.driven = DriveMode.SPORT; d.go(6, 62); random = d.car.shows;
+        is("Sport: a color", random != OWNER, true);
+        d.car.driven = DriveMode.ECO; d.go(6, 62);
+        is("Eco: the owner's again", hex(d.car.shows) + d.car.drive, hex(OWNER) + "2");
+        d.car.driven = DriveMode.SPORT; d.go(6, 62);
+        is("Sport: the same color", hex(d.car.shows), hex(random));
+        d.e.settings(new Settings(s.replace("mode=static", "mode=off"))); d.go(6, 62);
+        is("Off is off, whatever is driven", hex(d.car.shows) + d.car.kept, hex(OWNER) + "null");
+
+        d = new Drive("mode=speed\nspeed_none_same=0\ndrive_on=1\n");       // a car that never says it
+        d.car.sign = 60; d.go(20, 62); is("not known: the one picked", hex(d.car.shows), hex(WHITE));
+        d = new Drive("mode=efficiency\neff_average=3.8\ndrive_on=1\n");
+        d.car.driven = DriveMode.NORMAL; d.go(30, 62);
+        is("the page has the rows of the one picked", d.car.rows.get("view") + (d.car.rows.get("eff_text") != null), "mitrue");
+        d = new Drive("mode=speed\n"); d.car.driven = DriveMode.ECO; d.car.sign = 60; d.go(30, 62);
+        is("not turned on: no matter", hex(d.car.shows) + d.e.status().startsWith("Speed 62"), hex(WHITE) + "true");
+    }
+
+    /** as an EV6 and an Elantra N tell it */
+    static void pulsedModes() throws Exception {
+        String[][] names = {{"ECO", "3"}, {"NORMAL", "1"}, {"Comfort", "1"}, {"SPORT", "2"}, {"SNOW", "4"}, {"SPORT+", "7"}, {"SPORT_PLUS", "7"}, {"N", "5"}, {"N_MODE", "5"}, {"N CUSTOM", "6"},
+                {"CUSTOM1", "6"}, {"MY_DRIVE", "6"}, {"GT", "7"}, {"SMART", "7"}, {"", "-1"}, {null, "-1"}, {"INVALID", "-1"}, {"3", "-1"}, {"split_bg_mode_eco_n_sedan_ev", "3"},
+                {"split_bg_mode_comfort_n_suv_ev", "1"}, {"split_bg_mode_sport_suv_ev", "2"}, {"split_bg_mode_snow_suv", "4"}, {"split_bg_mode_nmode_n_suv_ev", "5"}, {"split_bg_gtmode_suv", "7"},
+                {"split_bg_mode_sportsplus_hatch", "7"}, {"split_bg_mode_custom_n_suv", "6"}};
+        for (String[] n : names) is("name " + n[0], "" + DriveMode.ofName(n[0]), n[1]);
+
+        String s = "mode=speed\nspeed_none_same=0\neff_average=3.8\ndrive_on=1\ndrive_n=efficiency\n";
+        Drive d = new Drive(s);
+        d.car.sign = 60; d.go(600, 62, 5.0);
+        is("nothing heard: the one picked", d.e.status().startsWith("Drive mode not known: Speed"), true);
+        is("and the page says what to do", d.e.found(0).contains("drive_text=Not known yet: change it once in the car\n"), true);
+        int w = d.car.writes;
+        d.press(2); d.go(5, 62, 5.0);           // the user's log of 01-02 06:31: 2, 6, 2, 1, 3
+        is("Eco, for a tenth of a second", d.e.status().matches("Eco: [45]\\.[09] mi/kWh.*") + hex(d.car.shows) + (d.car.writes - w), "true" + hex(0x51e176) + 1);
+        is("the page has it", d.e.found(0).contains("drive_text=Eco, so Efficiency\n"), true);
+        is("the log has what was heard", d.car.logged.contains("drive mode heard: 2, 0"), true);
+        d.car.popup = "split_bg_mode_custom_n_suv_ev"; d.press(6); d.go(5, 62, 5.0); d.car.popup = null; is("Snow, whatever its picture is called", d.e.status().startsWith("Snow: ") + "" + d.car.rows.get("drive_had"), "truenull");
+        d.press(2); d.go(600, 62, 5.0); is("Eco again, and it stays", d.e.status().startsWith("Eco: "), true);
+        d.press(1); d.go(5, 62, 5.0);
+        is("Normal", d.e.status().startsWith("Normal: Speed 62") + hex(d.car.shows), "true" + hex(WHITE));
+        d.press(2); d.go(20, 62, 5.0); w = d.car.writes;
+        d.press(1); d.go(2, 70, 5.0);
+        is("2 seconds after the button, and already over: straight to it", hex(d.car.shows) + (d.car.writes - w), hex(RED) + 1);
+        d.press(3); d.go(5, 62, 5.0); is("Sport", d.e.status().startsWith("Sport: Speed 62"), true);
+        w = d.car.writes;
+        d.press(2); d.go(1, 62, 5.0); d.press(1); d.go(1, 62, 5.0); d.press(3); d.go(6, 62, 5.0);
+        is("all the way around: nothing", d.car.writes, w);
+        for (int k = 0; k < 6; k++) d.car.pulses.add(new long[] {d.t + 10 + k * 150, new int[] {3, 0, 2, 0, 1, 0}[k]});
+        d.go(5, 62, 5.0);
+        is("three within one look: the last", d.e.status().startsWith("Normal: "), true);
+        d.car.pulses.add(new long[] {d.t + 10, 0}); d.go(5, 62, 5.0);
+        is("a 0 alone says nothing here", d.e.status().startsWith("Normal: "), true);
+        d.car.popup = "split_bg_mode_sport_n_suv_ev"; d.press(9); d.go(5, 62, 5.0);
+        is("the popup's picture is right", d.e.status().startsWith("Sport: "), true);
+        d.car.popup = "split_bg_gtmode_suv_ev"; d.press(9); d.go(70, 62, 5.0);
+        is("GT by its picture, and its row", d.e.status().startsWith("GT: Speed") + d.car.rows.get("drive_had"), "true4");
+        d.car.popup = null;
+        d.press(3); d.go(5, 62, 5.0);
+        d.car.ready = 0; d.press(2); d.go(20, 0, 5.0);
+        d.car.ready = 1; d.press(0); d.go(20, 0, 5.0);
+        is("off in Sport: Normal at the next start", d.e.found(0).contains("drive_text=Normal since the start, so Speed Limit\n"), true);
+        d.press(2); d.go(5, 62, 5.0);
+        d.restart(s); d.go(1, 0, 5.0);
+        is("off in Eco: Eco, from the first moment", d.e.status().startsWith("Eco: ") + "" + d.e.found(0).contains("drive_text=Eco since the start, so Efficiency\n"), "truetrue");
+        d.press(3); d.go(5, 62, 5.0); d.restart(s); d.go(1, 0, 5.0);
+        is("the head unit restarted after Sport: Normal", d.e.status().startsWith("Normal: "), true);
+        d.press(2); d.go(5, 62, 5.0);
+        is("heard now, no longer since the start", d.e.found(0).contains("drive_text=Eco, so"), true);
+
+        d = new Drive(s); d.car.pulses.add(new long[] {d.t, 15}); d.go(1, 0, 5.0); d.press(6); d.go(4, 0, 5.0);      // the user's log of 01-02 07:33
+        is("the button right after the service started", d.e.status().startsWith("Snow: "), true);
+
+        d = new Drive(s); d.car.sign = 60; d.go(700, 62, 5.0);          // an Elantra N keeps it
+        d.car.pulses.add(new long[] {d.t, 6}); d.go(70, 62, 5.0);
+        is("N: as picked", hex(d.car.shows) + d.e.status().startsWith("N: "), hex(0x51e176) + "true");
+        is("its row", d.car.rows.get("drive_had"), "1");
+        d.car.pulses.add(new long[] {d.t, 15}); d.go(10, 62, 5.0);
+        is("no answer: stays", d.e.status().startsWith("N: "), true);
+        d.car.pulses.add(new long[] {d.t, 0}); d.go(10, 62, 5.0);
+        is("Normal again", d.e.status().startsWith("Normal: "), true);
+        d.car.pulses.add(new long[] {d.t, 13}); d.go(10, 62, 5.0);
+        is("Custom", d.e.status().startsWith("Custom: "), true);
+        d.e.settings(new Settings("drive_had=3\n" + s.replace("drive_on=1", "drive_on=0"))); d.go(70, 62, 5.0);
+        is("turned off: the rows go, it's still known", d.car.rows.get("drive_had") + d.e.status().startsWith("Speed 62"), "11true");
+        d.car.pulses.add(new long[] {d.t, 2}); d.go(6, 62, 5.0);
+        is("the Status page still knows it", d.e.found(0).contains("drive_text=Eco. Change by Drive Mode is off\n"), true);
+        d.e.settings(new Settings("drive_had=11\n" + s)); d.go(70, 62, 5.0);
+        is("on again: known at once, the rows are back", d.e.status().startsWith("Eco: ") + d.car.rows.get("drive_had"), "true3");
+        is("a row the package fills in is no change of the owner's", new Settings("drive_had=1\nlimit_text=x\n" + s).text.equals(new Settings(s).text), true);
+
+        d = new Drive("mode=speed\nspeed_under=10\nspeed_over_match=1\n"); d.car.offset = 5; d.go(10, 0); d.car.sign = 30; d.go(10, 30);
+        is("the range for what is posted", d.e.found(0).contains("limit_text=Detected limit: 30 mph. Below at 19 or less, over at 36 or more.\n"), true);
+        d.car.sign = -1;
+        d = new Drive("mode=efficiency\n"); d.car.sign = 45; d.car.offset = 0; d.go(700, 45, 4.0);
+        is("also with another mode", d.e.found(0).contains("limit_text=Detected limit: 45 mph. Below at 34 or less, over at 51 or more.\n"), true);
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("MM-dd HH:mm:ss.SSS");
+        long at = 1000 * (System.currentTimeMillis() / 1000) + 190;
+        is("the time of a line in the system log", RealCar.logTime(f.format(new java.util.Date(at)) + " D/SystemService(  836): x"), at);
+        is("a line without one", RealCar.logTime("--------- beginning of /dev/log/main"), -1L);
+        java.util.Map<String, String> there = new java.util.HashMap<String, String>();
+        is("all rows at first", "" + Live.changes(there, "a_text=1\nb_text=x=y\n"), "[a_text, 1, b_text, x=y]");
+        is("then what changed", "" + Live.changes(there, "a_text=2\nb_text=x=y\n") + Live.changes(there, "a_text=2\nb_text=x=y\n"), "[a_text, 2][]");
+        is("brands", Paint.brand("CVEV.USA.0000.V015.012.260507") + Paint.brand("NEEV.USA.1") + Paint.brand("IKFL.CAN.0000.V016.010.260903") + Paint.brand(""), "KiaHyundaiGenesisNot known");
+        is("a Genesis gets Hyundai's", new Paint("genesis", "CVEV.USA").kia || new Paint("auto", "IKFL.CAN").kia, false);
+        for (String l : d.e.found(0).split("\n")) is("a row's line: " + l, l.matches("[a-z]+_text=.{1,255}"), true);
+    }
+
     static void modes() throws Exception {
         Drive d = new Drive("mode=off\n");
         d.go(600, 60);
@@ -526,7 +741,7 @@ public final class AmbientTest {
     }
 
     public static void main(String[] a) throws Exception {
-        wheel(); speed(); flash(); brightness(); colors(); modes(); efficiency();
+        wheel(); speed(); flash(); brightness(); colors(); brands(); driveModes(); pulsedModes(); modes(); efficiency();
         System.out.println(checks + " checks passed");
     }
 }

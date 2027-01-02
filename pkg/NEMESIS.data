@@ -4,13 +4,13 @@ version=1.2
 id=yaalm
 name=gen5w-YAALM
 type=service
-package-version=0.8.0
+package-version=0.10.6
 favicon=icon.png
-changelog="Better efficiency of this drive, color timer by the clock"
+changelog="Mode by drive mode, Status page, Hyundai colors (not tried yet)"
 short-desc="Yet Another Ambient Light Mod: color, speed limit, efficiency"
-detailed-desc="Three calm modes for the EV6's ambient light: one color, three colors by the posted speed limit, or 3 to 7 by your efficiency. Changes the light as rarely as it can. Alpha version, at your own risk."
+detailed-desc="Three calm modes for the ambient light: one color, three colors by the posted speed limit, or 3 to 7 by your efficiency. Changes the light as rarely as it can. Alpha version, at your own risk."
 os="CVEV.*"
-models="cvev_*"
+models="cvev_*,neev_*,neev23_*,neev23se_*,ceev_*,sg2ev_*"
 depends="usb-handler@>=1.18.0,!simple.ambient,!ambient.plus,!hmgapi.ambient-plus,!hmgapi.light-vibes,!hmgapi.synesthesia,!deflight.lightstudio,!hmgapi.gen5w-light-studio"
 preinstall=scripts/check.sh
 preuninstall=scripts/remove.sh
@@ -22,6 +22,9 @@ path=svc/ambient.sh
 uid=root
 mode=restart
 
+[settings]
+read=bin/found.sh
+
 # settings
 [setting.0]
 key=mode
@@ -29,7 +32,7 @@ type=choice
 title=Mode
 choices=off:Off|static:Color|speed:Speed Limit|efficiency:Efficiency
 default=off
-summary=Off gives the car its own light back.
+summary=Off gives the car its own light back. Advanced can change the mode with the drive mode.
 
 [setting.1]
 key=units
@@ -370,20 +373,83 @@ summary=For Pick From: My own. With none ticked, Vivid counts.
 show-if=static_from=own
 
 [setting.43]
+key=status
+type=page
+title=Status
+summary=What was detected, and what the light follows.
+
+[setting.44]
+key=now_text
+type=info
+title=Right Now
+page=status
+summary=Filled in a moment after this page is opened.
+
+[setting.45]
+key=drive_text
+type=info
+title=Drive Mode
+page=status
+summary=Filled in a moment after this page is opened.
+
+[setting.46]
+key=limit_text
+type=info
+title=Posted Limit
+page=status
+summary=Filled in a moment after this page is opened.
+
+[setting.47]
+key=offset_text
+type=info
+title=Speed Limit Offset
+page=status
+summary=Filled in a moment after this page is opened.
+
+[setting.48]
+key=trip_text
+type=info
+title=Efficiency
+page=status
+summary=Filled in a moment after this page is opened.
+
+[setting.49]
+key=kilowatch_text
+type=info
+title=Kilowatch Average
+page=status
+summary=Filled in a moment after this page is opened.
+
+[setting.50]
+key=brand_text
+type=info
+title=Car Brand
+page=status
+summary=Filled in a moment after this page is opened.
+
+[setting.51]
+key=units_text
+type=info
+title=Units in the Car
+page=status
+summary=Filled in a moment after this page is opened.
+
+[setting.52]
 key=show
 type=button
-title=Status
-summary=What the light follows right now.
+title=Check Again
+page=status
+summary=The rows here follow the car for 3 minutes. This starts them again.
 button=Show
 run=bin/status.sh
 
-[setting.44]
+[setting.53]
 key=advanced
 type=page
 title=Advanced
 summary=Light change limit, fine tuning and diagnostics.
 
-[setting.45]
+[setting.54]
 key=changes
 type=choice
 title=Light Change Limit
@@ -392,7 +458,7 @@ default=default
 choices=safe:Safe, 75 an hour|default:Default, 150 an hour|generous:Generous, 300 an hour|always:Always, up to 2 a second
 summary=The car may store every change in memory that wears out. Not confirmed, but the damage would be permanent. A flash is 4 changes, so with Flash on Change, Safe can run out quickly.
 
-[setting.46]
+[setting.55]
 key=speed_offset
 type=choice
 title=Speed Limit Offset Set in the Car
@@ -402,7 +468,7 @@ default=auto
 summary=The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.
 show-if=mode=speed
 
-[setting.47]
+[setting.56]
 key=speed_response
 type=slider
 title=Response Time
@@ -415,7 +481,91 @@ default=1
 summary=Before every color change but the one for over the limit, which has the Grace Period.
 show-if=mode=speed
 
-[setting.48]
+[setting.57]
+key=brand
+type=choice
+title=Car Brand
+page=advanced
+choices=auto:Automatic|kia:Kia|hyundai:Hyundai|genesis:Genesis (not tested)
+default=auto
+summary=Kia and Hyundai lights take different colors. What a Genesis takes is not known: it gets Hyundai's. Pick another if the color does not change.
+
+[setting.58]
+key=drive_on
+type=checkbox
+title=Change by Drive Mode
+page=advanced
+default=0
+summary=Each drive mode uses the mode picked here. The Mode on the main page shows whose settings you see. N, Custom and other drive modes, such as GT, get a row once the car has been in them.
+
+[setting.59]
+key=drive_eco
+type=choice
+title=Eco
+page=advanced
+default=efficiency
+choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
+show-if=drive_on=1
+
+[setting.60]
+key=drive_normal
+type=choice
+title=Normal
+page=advanced
+default=speed
+choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
+show-if=drive_on=1
+
+[setting.61]
+key=drive_sport
+type=choice
+title=Sport
+page=advanced
+default=speed
+choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
+show-if=drive_on=1
+
+[setting.62]
+key=drive_snow
+type=choice
+title=Snow
+page=advanced
+default=efficiency
+choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
+show-if=drive_on=1
+
+[setting.63]
+key=drive_had
+type=hidden
+
+[setting.64]
+key=drive_n
+type=choice
+title=N
+page=advanced
+default=speed
+choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
+show-if=drive_had=1|3|5|7
+
+[setting.65]
+key=drive_custom
+type=choice
+title=Custom
+page=advanced
+default=speed
+choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
+show-if=drive_had=2|3|6|7
+
+[setting.66]
+key=drive_other
+type=choice
+title=Other, such as GT
+page=advanced
+default=speed
+choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
+show-if=drive_had=4|5|6|7
+
+[setting.67]
 key=report
 type=button
 title=Save Diagnostic Data

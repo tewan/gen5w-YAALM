@@ -18,6 +18,7 @@ final class ColorMode {
     static final int JUST_ON = 100;
 
     private final Random random;
+    private Paint paint = new Paint("kia", "");
     private String kind = "one", from = "";
     private int[] set = {};
     private boolean wide;           // enough different ones to leave out those nearly the same
@@ -27,6 +28,8 @@ final class ColorMode {
     private boolean due, known;     // a new one is due; whether this start of the car is a new one is known
 
     ColorMode(long seed) { random = new Random(seed); }
+
+    void paint(Paint p) { paint = p; }
 
     int color() { return now; }
 
@@ -130,7 +133,7 @@ final class ColorMode {
 
     private boolean alike(int a, int b) {
         int d = Math.abs(a - b);
-        return a == b || wide && (Math.min(d, 64 - d) < APART || in(WHITES, a) && in(WHITES, b));
+        return a == b || paint.rgb(a) == paint.rgb(b) || wide && (Math.min(d, 64 - d) < APART || in(WHITES, a) && in(WHITES, b));
     }
 
     /** days since the start of 2026, -1 before it: then the clock isn't set */

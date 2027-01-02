@@ -8,6 +8,11 @@
     cat /dev/yaalm/status; echo
     cat /dev/yaalm/raw; echo
     cat /dev/yaalm/drive
+    cat /dev/yaalm/page
+    echo "drive mode in the system log:"
+    logcat -d -v time | grep -iE 'DRIVE_MODE_DATA_M_RESP: |mDriveModeImg|ccncDrive'
+    echo "faults in the system log:"
+    logcat -d -v time -s AndroidRuntime:E dalvikvm:E | grep -v beginning
     ls -l /data/data/com.nemesis.kilowatch/files/drives.csv
     echo "====="
 } >> /data/nemesis/logs/yaalm/ambient.log 2>&1

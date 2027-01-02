@@ -28,9 +28,10 @@ def slider(title, key, lo, hi, default, unit, show, summary=None, step=1):
     add("slider", title, key, show, summary=summary, min=lo, max=hi, step=step, unit=unit, default=default)
 
 
+LATER = "Filled in a moment after this page is opened."
 ON, S, E, MPH = "mode!=off", "mode=speed", "mode=efficiency", "mph or km/h"
 add("choice", "Mode", "mode", choices="off:Off|static:Color|speed:Speed Limit|efficiency:Efficiency", default="off",
-    summary="Off gives the car its own light back.")
+    summary="Off gives the car its own light back. Advanced can change the mode with the drive mode.")
 add("choice", "Units", "units", ON, choices="car:Same as the car|mi:Miles|km:Metric", default="car")
 C = "mode=static"
 add("choice", "Color", "static_kind", C, choices="one:One color|start:Random on start|day:Color of the day|timer:Random on a timer", default="one",
@@ -89,7 +90,11 @@ add("checkbox", "Dimmed in Dark", "bright_dim", "bright_set=1", default=1, summa
 
 add("heading", "More")
 add("multi", "My Own Colors", "static_own", "static_from=own", choices=COLORS, default="#fe0145,#ffc358,#51e176,#10a3fc,#881def", summary="For Pick From: My own. With none ticked, Vivid counts.")
-add("button", "Status", "show", summary="What the light follows right now.", button="Show", run="bin/status.sh")
+add("page", "Status", "status", summary="What was detected, and what the light follows.")
+for title, key in (("Right Now", "now_text"), ("Drive Mode", "drive_text"), ("Posted Limit", "limit_text"), ("Speed Limit Offset", "offset_text"),
+                   ("Efficiency", "trip_text"), ("Kilowatch Average", "kilowatch_text"), ("Car Brand", "brand_text"), ("Units in the Car", "units_text")):
+    add("info", title, key, page="status", summary=LATER)
+add("button", "Check Again", "show", page="status", summary="The rows here follow the car for 3 minutes. This starts them again.", button="Show", run="bin/status.sh")
 add("page", "Advanced", "advanced", summary="Light change limit, fine tuning and diagnostics.")
 add("choice", "Light Change Limit", "changes", page="advanced", default="default",
     choices="safe:Safe, 75 an hour|default:Default, 150 an hour|generous:Generous, 300 an hour|always:Always, up to 2 a second",
@@ -98,6 +103,15 @@ add("choice", "Speed Limit Offset Set in the Car", "speed_offset", S, page="adva
     summary="The car adds it to the limit it passes on, so it is taken off again. Automatic finds it where no limit is posted, such as when parked.")
 add("slider", "Response Time", "speed_response", S, page="advanced", min=1, max=10, step=1, unit="seconds", default=1,
     summary="Before every color change but the one for over the limit, which has the Grace Period.")
+add("choice", "Car Brand", "brand", page="advanced", choices="auto:Automatic|kia:Kia|hyundai:Hyundai|genesis:Genesis (not tested)", default="auto",
+    summary="Kia and Hyundai lights take different colors. What a Genesis takes is not known: it gets Hyundai's. Pick another if the color does not change.")
+add("checkbox", "Change by Drive Mode", "drive_on", page="advanced", default=0,
+    summary="Each drive mode uses the mode picked here. The Mode on the main page shows whose settings you see. N, Custom and other drive modes, such as GT, get a row once the car has been in them.")
+for name, key, default in (("Eco", "drive_eco", "efficiency"), ("Normal", "drive_normal", "speed"), ("Sport", "drive_sport", "speed"), ("Snow", "drive_snow", "efficiency")):
+    add("choice", name, key, "drive_on=1", page="advanced", default=default, choices="efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off")
+add("hidden", key="drive_had")
+for bit, name, key in ((1, "N", "drive_n"), (2, "Custom", "drive_custom"), (4, "Other, such as GT", "drive_other")):
+    add("choice", name, key, "drive_had=" + "|".join(str(i) for i in range(8) if i & bit), page="advanced", default="speed", choices="efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off")
 add("button", "Save Diagnostic Data", "report", page="advanced", summary="Writes the settings and the car's readings to this package's log.", button="Write to Log", run="bin/report.sh")
 
 p = Path(__file__).parent / "pkg/NEMESIS.data"

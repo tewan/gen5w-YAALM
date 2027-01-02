@@ -6,7 +6,18 @@ interface Car {
     /** the light as it reports itself: {rgb, drive-mode color 1 off or 2 on, brightness 1 to 11, dimmed in the
         dark 1 off or 2 on}; null without an answer */
     int[] light();
-    void color(int rgb) throws Exception;
+    /** both lights of a car that has two. How many settings of the car it changed */
+    int color(int rgb) throws Exception;
+    /** what the car is, as in Paint */
+    String product();
+    /**
+     * The lower light of a car that has one (Ioniq 6): {1 one color for both or 2 two, brightness by speed 1 off or 2 on, red, green,
+     * blue}. Null for a car without it, or before it says so.
+     */
+    int[] lower();
+    /** one color for both, and no brightness by speed; now is what lower() said. How many settings it changed */
+    int takeLower(int[] now) throws Exception;
+    void giveLowerBack(int[] own) throws Exception;
     /** the car's "ambient color follows the drive mode", which hides every other color */
     void driveModeColor(boolean on) throws Exception;
 
@@ -19,6 +30,16 @@ interface Car {
 
     /** km/h, -1 not known */
     double speed();
+    /** what the system service told of the drive mode since the last time: when and its number (DriveMode) */
+    java.util.List<long[]> driveModes();
+    /** what keepDriveMode kept, null for none */
+    String keptDriveMode();
+    void keepDriveMode(String s) throws Exception;
+    /** the name of the picture the car took for its drive mode popup at that time or after. It takes a few seconds to find:
+     *  null until then, and empty for none */
+    String drivePopup(long since);
+    /** the drive mode as the body service numbers it, -1 not known */
+    int driveMode();
     /** the number the cluster tells for its sign, -1 for none. It has the offset set in the car added (Offset) */
     int sign();
     /** the car's code for that offset, -1 not readable */
