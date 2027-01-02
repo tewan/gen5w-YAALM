@@ -49,7 +49,6 @@ final class Engine {
             car.log("mode: " + picked);
         }
         s = n;
-        if (!n.on("drive_on", false)) driveMode.stop();
         String to = n.on("drive_on", false) ? driveMode.mode(n) : n.mode();
         if (!to.equals(mode)) {
             begin(to);
@@ -74,7 +73,6 @@ final class Engine {
     private void begin(String to) {
         mode = to;
         speed = new SpeedMode();
-        limit = 0;
         speed.read(s);
         eff.read(s);
         flash.forget();
@@ -96,11 +94,8 @@ final class Engine {
 
     void tick(long now) throws Exception {
         int ready = car.ready();
-        String heard = car.driveModeName();         // also without the option, to know it once that is turned on
-        if (s.on("drive_on", false) && !picked.equals("off")) {
-            int body = car.driveMode(), system = car.systemDriveMode();
-            if (driveMode.update(now, heard, body, system, ready)) car.log("drive mode: " + driveMode.name() + " (" + heard + ", " + body + " and " + system + ")");
-            if (!ours && driveMode.waiting(now)) { status = "Waiting for the car to say it."; return; }
+        hearDriveMode(now, ready);
+        if (s.on("drive_on", false)) {
             String to = driveMode.mode(s);
             if (!to.equals(mode)) begin(to);
         }
@@ -124,6 +119,7 @@ final class Engine {
                 if (notes.size() > 240) notes.remove(0);
             }
         }
+        watchLimit(now, ready);
         if (efficiency || picked.equals("efficiency")) levels(now);
         page(now);
         if (flash.on() && !driving && !mode.equals("static")) endFlash();
@@ -365,22 +361,31 @@ final class Engine {
         return s.on("speed_over_match", false) && off >= 0 ? convert(off, carKm, km) : (int) s.number("speed_over", 5);
     }
 
-    private int speedZone(long now, int ready) throws Exception {
+    private int signOffset = -1, signPosted, speedNow = -1;
+
+    /** in every mode, for the Status page and to know the offset */
+    private void watchLimit(long now, int ready) throws Exception {
         int miles = car.miles();
         boolean km = kilometers();
         double kmh = ready == 0 ? -1 : car.speed();
-        int v = kmh < 0 ? -1 : (int) Math.round(km ? kmh : kmh / EfficiencyMode.KM_PER_MILE);
+        speedNow = kmh < 0 ? -1 : (int) Math.round(km ? kmh : kmh / EfficiencyMode.KM_PER_MILE);
         int sign = miles < 0 ? -1 : car.sign();
         if (offset.update(now, sign, car.offsetCode(), kmh < 0 ? -1 : miles == 1 ? kmh / EfficiencyMode.KM_PER_MILE : kmh)) { car.keepOffset(offset.save()); pageAt = 0; flash.forget(); }
         String set = s.get("speed_offset", "auto");
         int off = set.equals("auto") ? offset.value : (int) s.number("speed_offset", 0);
         // the bare offset is no sign. As long as the offset isn't known, neither is a number that could be one
-        int posted = sign < 0 || off < 0 && sign <= Offset.MOST ? 0 : sign - Math.max(0, off);
+        signOffset = off;
+        int posted = signPosted = sign < 0 || off < 0 && sign <= Offset.MOST ? 0 : sign - Math.max(0, off);
         if (posted > 0) { limit = convert(posted, miles == 0, km); limitSeen = now; }
         else if (now - limitSeen > SIGN_MS) limit = 0;
+    }
+
+    private int speedZone(long now, int ready) throws Exception {
+        boolean km = kilometers();
+        int v = speedNow, off = signOffset;
         String f = s.get("speed_flash", "off");
-        if (!f.equals("off") && ready != 0 && flash.changed(now, posted > 0 ? limit : 0, speed.responseMs, f.equals("lower")) && !flash.on()) beginFlash(now);
-        speed.over = over(off, miles == 0, km);
+        if (!f.equals("off") && ready != 0 && flash.changed(now, signPosted > 0 ? limit : 0, speed.responseMs, f.equals("lower")) && !flash.on()) beginFlash(now);
+        speed.over = over(off, car.miles() == 0, km);
         int z = speed.update(now, v, limit);
         String unit = km ? " km/h" : " mph";
         status = v < 0 ? "No speed from the car." : "Speed " + v + unit + ", posted " + (limit > 0 ? limit + unit : "none") + ", car's offset " + (off < 0 ? "not known yet" : off) + ": "
@@ -414,21 +419,63 @@ final class Engine {
         return colors()[i];
     }
 
-    // ---- what was found out, for the rows next to the settings it is about. They are read when the page opens ----
+    // ---- the drive mode. Also heard without the option, to know it once that is turned on ----
+    private long heardAt = -1, readySince = -1;
+    private String heard = "";
+
+    private void hearDriveMode(long now, int ready) {
+        if (ready == 0) readySince = -1;
+        else if (readySince < 0) readySince = now;
+        for (long[] e : car.driveModes()) {
+            // as the car wakes up, a 0 is no choice of the driver's
+            if (readySince < 0 || e[1] == 0 && e[0] - readySince < 5000) continue;
+            heard += (heard.isEmpty() ? "" : ", ") + e[1];
+            if (driveMode.hear(e[0], (int) e[1])) heardAt = e[0];
+        }
+        if (heardAt >= 0 && now - heardAt >= 500) {
+            String p = car.drivePopup(heardAt);
+            driveMode.popup(p);
+            car.log("drive mode heard: " + heard + (p == null ? ", no popup" : ", popup " + p));
+            heardAt = -1;
+            heard = "";
+        }
+        if (driveMode.update(now, readySince < 0 ? -1 : car.driveMode())) car.log("drive mode: " + driveMode.name());
+    }
+
+    // ---- the Status page and the range. NEMESIS reads them when the page opens ----
     private double logged = Double.NaN;
     private long loggedAt = -1;
 
+    private static String perUnit(double v, boolean km) {
+        return !(v > 0) || v >= 99 ? "not known yet" : Levels.n(km ? Levels.other(v) : v) + (km ? " kWh/100 km" : " mi/kWh");
+    }
+
+    private static String title(String mode) { return mode.equals("static") ? "Color" : mode.equals("speed") ? "Speed Limit" : mode.equals("efficiency") ? "Efficiency" : "Off"; }
+
     String found(long now) {
         if (loggedAt < 0 || now - loggedAt >= 60000) { logged = Kilowatch.usual(car.kilowatchLog()); loggedAt = now; }
-        boolean km = kilometers();
+        boolean km = kilometers(), on = s.on("drive_on", false);
         int miles = car.miles();
-        String m = driveMode.mode(s);
-        return "units_text=" + (miles == 1 ? "Miles" : miles == 0 ? "Metric" : "Not known yet")
-                + "\nkilowatch_text=" + (Double.isNaN(logged) ? "None: Kilowatch is not installed or has too few drives" : Levels.n(km ? Levels.other(logged) : logged) + (km ? " kWh/100 km" : " mi/kWh"))
+        String range = range(limit);
+        return "now_text=" + status()
+                + "\ndrive_text=" + (driveMode.known() ? driveMode.name() + (on ? ", so " + title(driveMode.mode(s)) : ". Change by Drive Mode is off") : "Not known yet: change it once in the car")
+                + "\nspeed_text=" + range + "\nlimit_text=" + range
                 + "\noffset_text=" + (offset.value < 0 ? "Not known yet" : offset.value + (miles == 0 ? " km/h" : " mph"))
+                + "\ntrip_text=This drive: " + perUnit(drive.live() ? drive.now() : eff.now(), km) + ". Since recharge: " + perUnit(car.clusterAverage(), km)
+                + "\nkilowatch_text=" + (Double.isNaN(logged) ? "None: Kilowatch is not installed or has too few drives" : perUnit(logged, km))
                 + "\nbrand_text=" + Paint.brand(car.product())
-                + "\ndrive_text=" + (driveMode.known() ? driveMode.name() + ", so " + (m.equals("static") ? "Color" : m.equals("speed") ? "Speed Limit" : m.equals("off") ? "Off" : "Efficiency")
-                        : "Not known yet: change it once in the car") + "\n";
+                + "\nunits_text=" + (miles == 1 ? "Miles" : miles == 0 ? "Metric" : "Not known yet") + "\n";
+    }
+
+    /** for the limit posted now, or an example where none is */
+    private String range(int posted) {
+        boolean km = kilometers();
+        String set = s.get("speed_offset", "auto");
+        SpeedMode m = new SpeedMode();
+        m.read(s);
+        m.over = over(set.equals("auto") ? offset.value : (int) s.number("speed_offset", 0), car.miles() == 0, km);
+        int p = posted > 0 ? posted : km ? 100 : 60;
+        return (posted > 0 ? "Detected limit: " + p + (km ? " km/h. Below" : " mph. Below") : "No limit detected. At " + p + ", for example: below") + " at " + Math.max(0, p - m.under - 1) + " or less, over at " + (p + m.over + 1) + " or more.";
     }
 
     // ---- the page: rows that say what the settings come to. Stored by NEMESIS, so only when one changes ----
@@ -453,17 +500,11 @@ final class Engine {
             key = "eff_text";
             text = levels.text() + (have ? ". From Kilowatch" : wanted ? ". Kilowatch has no average yet, so yours counts" : "");
         } else if (picked.equals("speed")) {
-            int p = km ? 100 : 60;
-            String set = s.get("speed_offset", "auto");
-            SpeedMode speed = new SpeedMode();
-            speed.read(s);
-            speed.over = over(set.equals("auto") ? offset.value : (int) s.number("speed_offset", 0), car.miles() == 0, km);
             key = "speed_text";
-            text = "Posted " + p + ": below at " + (p - speed.under - 1) + " or less, within " + (p - speed.under) + " to " + (p + speed.over) + ", over at "
-                    + (p + speed.over + 1) + " or more" + (set.equals("auto") ? ". Car's offset: " + (offset.value < 0 ? "not known yet" : "" + offset.value) : "");
+            text = range(0);
         }
         String all = view + "|" + key + "|" + text;
         if (all.equals(paged)) return;
-        if (key == null ? car.page("view", view) : car.page("view", view, key, text)) paged = all;
+        if (key == null ? car.page("view", view) : car.page("view", view, key, key.equals("speed_text") ? range(limit) : text)) paged = all;
     }
 }

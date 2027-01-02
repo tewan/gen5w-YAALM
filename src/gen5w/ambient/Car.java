@@ -30,12 +30,12 @@ interface Car {
 
     /** km/h, -1 not known */
     double speed();
-    /** the drive mode's name as the car's settings app last announced it, null before the first */
-    String driveModeName();
-    /** the drive mode as the body service numbers it (DriveMode), -1 not known. Listened for from the first time this is called */
+    /** what the system service told of the drive mode since the last time: when and its number (DriveMode) */
+    java.util.List<long[]> driveModes();
+    /** the name of the picture the car took for its drive mode popup at that time or after, null for none */
+    String drivePopup(long since);
+    /** the drive mode as the body service numbers it, -1 not known */
     int driveMode();
-    /** the same as the system service numbers it, where N and Custom are told apart; -1 not known */
-    int systemDriveMode();
     /** the number the cluster tells for its sign, -1 for none. It has the offset set in the car added (Offset) */
     int sign();
     /** the car's code for that offset, -1 not readable */

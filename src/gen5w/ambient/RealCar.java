@@ -293,48 +293,36 @@ final class RealCar implements Car {
         return driveMode.mode();
     }
 
-    private final DriveModeNews driveNews = new DriveModeNews();
+    private final DrivePulses pulses = new DrivePulses();
 
-    @Override public String driveModeName() { return driveNews.name(); }
+    @Override public java.util.List<long[]> driveModes() { return pulses.take(); }
 
-    private int askMode, systemMode = -1;
-    private long modeAt = -1000;
-    private String modeWrong = "";
+    private static final String PICTURE = "status.mDriveModeImg";
 
-    /** What the service last heard from the car: asking sends the car nothing. */
-    @Override public int systemDriveMode() {
-        long now = android.os.SystemClock.elapsedRealtime();
-        if (now - modeAt < 1000 || askMode < 0) return systemMode;
-        modeAt = now;
-        systemMode = -1;
+    /** The right part of the screen writes it to the system's log. Read only after the drive mode changed. */
+    @Override public String drivePopup(long since) {
+        String last = null;
         try {
-            Class<?> c = Class.forName("com.hkmc.micom.DriveMode");
-            if (askMode == 0) {
-                try {
-                    askMode = number(LIGHT_IF, "getIndividualDriveMode", c);
-                } catch (Exception e) {
-                    askMode = -1;       // not on this unit
-                    throw e;
-                }
-            }
-            Parcel d = Parcel.obtain(), r = Parcel.obtain();
+            long from = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - since) - 300;
+            java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", java.util.Locale.US);
+            String year = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) + "-";
+            Process p = new ProcessBuilder("/system/bin/logcat", "-d", "-v", "time", "-b", "system", "-b", "main", "-s", "SplitScreenViewDriveMode:D").redirectErrorStream(true).start();
             try {
-                d.writeInterfaceToken(LIGHT_IF);
-                if (!service(LIGHT).transact(askMode, d, r, 0)) throw new IOException("not answered");
-                r.readException();
-                if (r.readInt() != 0) {
-                    Object m = ((android.os.Parcelable.Creator<?>) c.getField("CREATOR").get(null)).createFromParcel(r);
-                    if (c.getField("mIsValid").getByte(m) != 0) systemMode = c.getField("mCurrentDrviceMode").getByte(m) & 0xff;    // spelled so
+                BufferedReader in = new BufferedReader(new InputStreamReader(p.getInputStream(), "UTF-8"));
+                for (String l; (l = in.readLine()) != null; ) {
+                    int at = l.indexOf(PICTURE);
+                    if (at < 18) continue;
+                    java.util.Date d = f.parse(year + l.substring(0, 18), new java.text.ParsePosition(0));
+                    if (d != null && d.getTime() >= from) last = l.substring(at + PICTURE.length()).trim();
                 }
+                p.waitFor();
             } finally {
-                d.recycle();
-                r.recycle();
+                p.destroy();
             }
-            modeWrong = "";
         } catch (Exception e) {
-            modeWrong = " (" + e + ")";
+            log("the drive mode popup can't be read: " + e);
         }
-        return systemMode;
+        return last;
     }
 
     @Override public int sign() { return sign.number(); }
@@ -409,7 +397,7 @@ final class RealCar implements Car {
         return "speed " + speed() + " km/h, sign " + sign() + ", offset code " + offsetCode() + offsetWrong + ", miles " + miles()
                 + ", ready " + ready() + ", odometer known " + (odometerKm() > 0) + ", energy " + java.util.Arrays.toString(e) + "\ncluster average " + hev.read("AVG_FCI") + " unit " + hev.read("AVG_FCU") + " digit " + hev.read("AVG_FCL_DIGIT")
                 + ", drive " + hev.read("AVG_FCL_DRIVE_INFO") + " digit " + hev.read("DRIVE_INFO_DIGIT") + " reset " + hev.read("AVG_FCL_DRIVE_INFO_RESET")
-                + ", battery " + hev.read("XEV_BATPWRSUM_KWH") + ", term " + hev.read("TERM_AVG_FCI") + "\nproduct " + product() + ", drive mode " + driveNews.told() + ", " + (driveMode == null ? "not asked" : driveMode.told() + " and " + systemMode + modeWrong) + ", lower light: " + lowerSaid + "\nsign frame " + sign.frame();
+                + ", battery " + hev.read("XEV_BATPWRSUM_KWH") + ", term " + hev.read("TERM_AVG_FCI") + "\nproduct " + product() + ", drive mode " + pulses.told() + ", body " + (driveMode == null ? "not asked" : driveMode.told()) + ", lower light: " + lowerSaid + "\nsign frame " + sign.frame();
     }
 
     @Override public String kilowatchLog() { return read(new File(Kilowatch.LOG)); }
