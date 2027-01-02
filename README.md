@@ -2,13 +2,13 @@
 
 # gen5w-YAALM
 
-**0.10.6, a test version**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6, and now to be tried on Hyundais
+**0.10.6-alpha**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6, and to be tried on Hyundais
 
 Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small
 service, set up on its page in NEMESIS Manager.
 
-**Status: test version.** 0.8.0 works in the one car it has been driven in, a 2022 US EV6. The Hyundai colors and the lower light
-of the Ioniq 6, and *Change by Drive Mode*, are new here and **have not been tried in any car**, only with a pretend one on a PC. For an EV6, take the release.
+**Status: alpha.** It works in the one car it has been driven in, a 2022 US EV6, *Change by Drive Mode* included. The Hyundai
+colors and the lower light of the Ioniq 6 **have not been tried in any car**, only with a pretend one on a PC.
 
 > [!WARNING]
 > **Use at your own risk.** This runs as root on your car's head unit. Install it and set it up only while parked, and never
@@ -25,8 +25,8 @@ This is for head units on the Android-based Gen5W software with NEMESIS, in cars
 | **Kia EV6**, other years and regions | Should work, not tried |
 | **Kia Niro EV** (2023) | May work: other light packages use the same colors for it. Not tried |
 | **Other Kias** | Not known |
-| **Hyundai Ioniq 5** | To be tried, with this version |
-| **Hyundai Ioniq 6** | To be tried, with this version. Both lights show the same color |
+| **Hyundai Ioniq 5** | Not tried yet |
+| **Hyundai Ioniq 6** | Not tried yet. Both lights show the same color |
 | **Other Hyundais** | Not known |
 | **Genesis** | Not known. The head unit is the same kind (a G70 runs NEMESIS), but what colors its light takes is not known: it gets a Hyundai's |
 
@@ -139,7 +139,7 @@ It was called gen5w-Simple-Ambient up to 0.2.0. NEMESIS takes this for another p
 are not carried over.
 
 1. Uninstall any other lighting package first (Ambient+, Light Vibes, Light Studio, Synesthesia). NEMESIS 1.18.0 or later is needed.
-2. Unzip `gen5w-yaalm-0.10.6-test.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
+2. Unzip `gen5w-yaalm-0.10.6-alpha.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
 3. Parked, plug it in and confirm. Then open **gen5w-YAALM** in NEMESIS Manager and pick a mode.
 
 **Remove:** uninstall it in NEMESIS. The car's own light comes back.
