@@ -73,8 +73,9 @@ final class Engine {
     private String picked = "";      // the mode the owner picked; mode is the one that counts now
 
     private void begin(String to) {
-        mode = to;
         speed = new SpeedMode();
+        speed.atOnce = !mode.isEmpty();     // running already, so the speed and the limit are known
+        mode = to;
         speed.read(s);
         eff.read(s);
         flash.forget();
@@ -92,7 +93,7 @@ final class Engine {
                 car.driveAverage(), drive.live() ? " live" : "", car.clusterAverage(), java.util.Arrays.toString(e));
     }
 
-    boolean quick() { return mode.equals("speed") || flash.on(); }
+    boolean quick() { return mode.equals("speed") || flash.on() || driveMode.pending(); }
 
     void tick(long now) throws Exception {
         int ready = car.ready();
@@ -436,11 +437,13 @@ final class Engine {
             if (driveMode.hear(e[0], (int) e[1])) heardAt = e[0];
         }
         if (heardAt >= 0 && now - heardAt >= 500) {
-            String p = car.drivePopup(heardAt);
-            driveMode.popup(p);
-            car.log("drive mode heard: " + heard + (p == null ? ", no popup" : ", popup " + p));
-            heardAt = -1;
-            heard = "";
+            String p = driveMode.odd() ? car.drivePopup(heardAt) : "";
+            if (p != null) {
+                driveMode.popup(p);
+                car.log("drive mode heard: " + heard + (p.isEmpty() ? "" : ", popup " + p));
+                heardAt = -1;
+                heard = "";
+            }
         }
         if (driveMode.update(now, readySince < 0 ? -1 : car.driveMode())) car.log("drive mode: " + driveMode.name());
         String k = driveMode.keep();
@@ -492,10 +495,10 @@ final class Engine {
             if (!c.equals(saved) && car.page("start_text", c)) saved = c;
         }
         // 8 more with the option off: so its rows are hidden, and it is still known which there are
-        int had = (int) s.number("drive_seen", 0);
+        int had = (int) s.number("drive_had", 0);
         driveMode.seen |= had & 7;
         int rows = driveMode.seen | (s.on("drive_on", false) ? 0 : 8);
-        if (rows != had && driveMode.seen != 0 && rows != seenPaged && car.page("drive_seen", "" + rows)) seenPaged = rows;
+        if (rows != had && driveMode.seen != 0 && rows != seenPaged && car.page("drive_had", "" + rows)) seenPaged = rows;
         String view = "", text = "", key = null;
         boolean km = kilometers();
         // the page shows the settings of the mode that was picked, whatever the drive mode makes of it

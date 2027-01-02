@@ -4,10 +4,10 @@ package gen5w.ambient;
 /**
  * Which of YAALM's modes goes with the car's drive mode, where the owner wants that. The system service numbers it in two ways:
  *   an EV6 (2022, US) says a mode only as it is chosen, and 0 one or two tenths of a second later:
- *     1 Normal, 2 Eco, 3 Sport, and 6, which is most likely Snow: it came without a popup, as the button was held
+ *     1 Normal, 2 Eco, 3 Sport, 6 Snow, whose popup has the picture named custom
  *   an Elantra N keeps the number (known from DVWburner's Gen5WLauncher): 0 Normal, 1 Sport, 2 Eco, 4 and 13 Custom, 6 N
  * 15 is no answer. So a 0 soon after another number tells which kind of car it is.
- * The picture the car takes for its popup has the mode in its name. Where there is one, it is right.
+ * For a number that isn't here, the picture that the car takes for its popup has the mode in its name.
  * A car of the first kind doesn't say its mode at a start. By the EV6's manual that is Eco where it was Eco, and Normal after any other.
  * The body service has numbers of its own, 1 Normal, 2 Sport, 3 Eco, 4 Snow. An EV6 never says any: only for a car without the first.
  */
@@ -16,7 +16,7 @@ final class DriveMode {
     private static final String[] NAMES = {"", "Normal", "Sport", "Eco", "Snow", "N", "Custom", "Another drive mode"};
     private static final String[] KEYS = {"", "drive_normal", "drive_sport", "drive_eco", "drive_snow", "drive_n", "drive_custom", "drive_other"};
     /** the button goes through the modes one by one: only one that is kept this long counts */
-    static final long KEPT_MS = 2000;
+    static final long KEPT_MS = 1500;
     /** a 0 within this after another number is the button let go */
     static final long PULSE_MS = 1000;
 
@@ -79,6 +79,12 @@ final class DriveMode {
         load(keep());
         pulseAt = -1;
     }
+
+    /** not a number known here: the popup's picture can tell */
+    boolean odd() { return next == OTHER; }
+
+    /** one is chosen and not kept for long enough yet */
+    boolean pending() { return next != now; }
 
     /** the name of the popup's picture for what was heard last; null for none */
     void popup(String name) {

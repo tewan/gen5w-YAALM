@@ -25,6 +25,7 @@ public final class Main {
         }
         Engine engine = new Engine(car);
         String told = "", failed = "", found = "";
+        Live live = new Live(car, new File(RUN, "open"));
         boolean there = false;
         for (long n = 0; ; n++) {
             try {
@@ -37,6 +38,7 @@ public final class Main {
                 if (!now.equals(told)) RealCar.write(new File(RUN, "status"), told = now, false);
                 String f = there ? engine.found(SystemClock.elapsedRealtime()) : "";
                 if (!f.equals(found)) RealCar.write(new File(RUN, "page"), found = f, false);
+                live.show(f);
                 if (n % 20 == 0) {
                     RealCar.write(new File(RUN, "raw"), car.raw(), false);
                     StringBuilder b = new StringBuilder();
@@ -50,7 +52,7 @@ public final class Main {
                 failed = w;
                 Thread.sleep(9000);
             }
-            Thread.sleep(engine.quick() ? 250 : 1000);
+            car.rest(engine.quick() ? 250 : 1000);
         }
     }
 }

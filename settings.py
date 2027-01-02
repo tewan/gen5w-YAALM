@@ -28,7 +28,7 @@ def slider(title, key, lo, hi, default, unit, show, summary=None, step=1):
     add("slider", title, key, show, summary=summary, min=lo, max=hi, step=step, unit=unit, default=default)
 
 
-LATER = "Filled in when this page is opened again."
+LATER = "Filled in a moment after this page is opened."
 ON, S, E, MPH = "mode!=off", "mode=speed", "mode=efficiency", "mph or km/h"
 add("choice", "Mode", "mode", choices="off:Off|static:Color|speed:Speed Limit|efficiency:Efficiency", default="off",
     summary="Off gives the car its own light back. Advanced can change the mode with the drive mode.")
@@ -94,7 +94,7 @@ add("page", "Status", "status", summary="What was detected, and what the light f
 for title, key in (("Right Now", "now_text"), ("Drive Mode", "drive_text"), ("Posted Limit", "limit_text"), ("Speed Limit Offset", "offset_text"),
                    ("Efficiency", "trip_text"), ("Kilowatch Average", "kilowatch_text"), ("Car Brand", "brand_text"), ("Units in the Car", "units_text")):
     add("info", title, key, page="status", summary=LATER)
-add("button", "Check Again", "show", page="status", summary="What the light follows at this moment.", button="Show", run="bin/status.sh")
+add("button", "Check Again", "show", page="status", summary="The rows here follow the car for 3 minutes. This starts them again.", button="Show", run="bin/status.sh")
 add("page", "Advanced", "advanced", summary="Light change limit, fine tuning and diagnostics.")
 add("choice", "Light Change Limit", "changes", page="advanced", default="default",
     choices="safe:Safe, 75 an hour|default:Default, 150 an hour|generous:Generous, 300 an hour|always:Always, up to 2 a second",
@@ -109,9 +109,9 @@ add("checkbox", "Change by Drive Mode", "drive_on", page="advanced", default=0,
     summary="Each drive mode uses the mode picked here. The Mode on the main page shows whose settings you see. N, Custom and other drive modes, such as GT, get a row once the car has been in them.")
 for name, key, default in (("Eco", "drive_eco", "efficiency"), ("Normal", "drive_normal", "speed"), ("Sport", "drive_sport", "speed"), ("Snow", "drive_snow", "efficiency")):
     add("choice", name, key, "drive_on=1", page="advanced", default=default, choices="efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off")
-add("hidden", key="drive_seen")
+add("hidden", key="drive_had")
 for bit, name, key in ((1, "N", "drive_n"), (2, "Custom", "drive_custom"), (4, "Other, such as GT", "drive_other")):
-    add("choice", name, key, "drive_seen=" + "|".join(str(i) for i in range(8) if i & bit), page="advanced", default="speed", choices="efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off")
+    add("choice", name, key, "drive_had=" + "|".join(str(i) for i in range(8) if i & bit), page="advanced", default="speed", choices="efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off")
 add("button", "Save Diagnostic Data", "report", page="advanced", summary="Writes the settings and the car's readings to this package's log.", button="Write to Log", run="bin/report.sh")
 
 p = Path(__file__).parent / "pkg/NEMESIS.data"

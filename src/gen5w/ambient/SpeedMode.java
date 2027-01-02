@@ -16,6 +16,9 @@ final class SpeedMode {
     int under = 10, over = 5;
     long graceMs = 5000, giveUpMs = 60000, responseMs = 1000;     // giveUpMs 0: never
 
+    /** the first answer counts without any delay: chosen on the road, by the drive mode */
+    boolean atOnce;
+
     private int color = UNDECIDED, wanted = UNDECIDED;
     private long wantedSince, overSince = -1, backSince = -1, seen = -1;
     private boolean ignored;
@@ -54,7 +57,7 @@ final class SpeedMode {
             long t = now - overSince;
             if (giveUpMs > 0 && t >= giveUpMs) ignored = true;
             if (ignored && color == OVER) return color = wanted = WITHIN;
-            if (!ignored && (color == OVER || t >= graceMs)) return color = wanted = OVER;
+            if (!ignored && (color == OVER || atOnce && color == UNDECIDED || t >= graceMs)) return color = wanted = OVER;
             return after(now, WITHIN);
         }
         if (backSince < 0) backSince = now;
@@ -66,7 +69,7 @@ final class SpeedMode {
     }
 
     private int after(long now, int c) {
-        if (c == color) wanted = c;
+        if (c == color || atOnce && color == UNDECIDED) color = wanted = c;
         else {
             if (c != wanted) { wanted = c; wantedSince = now; }
             if (now - wantedSince >= responseMs) color = c;

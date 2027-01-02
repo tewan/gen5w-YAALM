@@ -45,6 +45,11 @@ final class DrivePulses extends Binder {
         }
     }
 
+    /** so long, or until there is one */
+    void rest(long ms) throws InterruptedException {
+        synchronized (heard) { if (heard.isEmpty()) heard.wait(ms); }
+    }
+
     String told() { return count + " heard" + (log == null ? "" : " in the system log") + ", last " + last + (wrong.isEmpty() ? "" : " (" + wrong + ")"); }
 
     private void listen() {
@@ -137,6 +142,7 @@ final class DrivePulses extends Binder {
         synchronized (heard) {
             heard.add(new long[] { at, v });
             if (heard.size() > 100) heard.remove(0);
+            heard.notifyAll();
         }
     }
 

@@ -308,8 +308,31 @@ final class RealCar implements Car {
 
     private static final String PICTURE = "status.mDriveModeImg";
 
-    /** The right part of the screen writes it to the system's log. Read only after the drive mode changed. */
-    @Override public String drivePopup(long since) {
+    private volatile String picture;
+    private volatile long pictureOf = -1;
+
+    /** Reading the system's log takes seconds while driving, so nothing waits for it. */
+    @Override public String drivePopup(final long since) {
+        if (since != pictureOf) {
+            pictureOf = since;
+            picture = null;
+            Thread t = new Thread() {
+                @Override public void run() {
+                    String p = findPicture(since);
+                    if (since == pictureOf) picture = p == null ? "" : p;
+                }
+            };
+            t.setDaemon(true);
+            t.start();
+        }
+        return picture;
+    }
+
+    /** waits so long, or until the car reports a drive mode */
+    void rest(long ms) throws InterruptedException { pulses.rest(ms); }
+
+    /** the right part of the screen writes it to the system's log */
+    private String findPicture(long since) {
         String last = null;
         try {
             long from = System.currentTimeMillis() - (SystemClock.elapsedRealtime() - since) - 300;

@@ -4,9 +4,9 @@ version=1.2
 id=yaalm
 name=gen5w-YAALM
 type=service
-package-version=0.10.4
+package-version=0.10.5
 favicon=icon.png
-changelog="Test version: drive modes of the EV6 fixed, Eco kept at a start"
+changelog="Test version: faster with the drive mode, Snow, live Status page"
 short-desc="Yet Another Ambient Light Mod: color, speed limit, efficiency"
 detailed-desc="Three calm modes for the ambient light: one color, three colors by the posted speed limit, or 3 to 7 by your efficiency. Changes the light as rarely as it can. Alpha version, at your own risk."
 os="CVEV.*"
@@ -383,63 +383,63 @@ key=now_text
 type=info
 title=Right Now
 page=status
-summary=Filled in when this page is opened again.
+summary=Filled in a moment after this page is opened.
 
 [setting.45]
 key=drive_text
 type=info
 title=Drive Mode
 page=status
-summary=Filled in when this page is opened again.
+summary=Filled in a moment after this page is opened.
 
 [setting.46]
 key=limit_text
 type=info
 title=Posted Limit
 page=status
-summary=Filled in when this page is opened again.
+summary=Filled in a moment after this page is opened.
 
 [setting.47]
 key=offset_text
 type=info
 title=Speed Limit Offset
 page=status
-summary=Filled in when this page is opened again.
+summary=Filled in a moment after this page is opened.
 
 [setting.48]
 key=trip_text
 type=info
 title=Efficiency
 page=status
-summary=Filled in when this page is opened again.
+summary=Filled in a moment after this page is opened.
 
 [setting.49]
 key=kilowatch_text
 type=info
 title=Kilowatch Average
 page=status
-summary=Filled in when this page is opened again.
+summary=Filled in a moment after this page is opened.
 
 [setting.50]
 key=brand_text
 type=info
 title=Car Brand
 page=status
-summary=Filled in when this page is opened again.
+summary=Filled in a moment after this page is opened.
 
 [setting.51]
 key=units_text
 type=info
 title=Units in the Car
 page=status
-summary=Filled in when this page is opened again.
+summary=Filled in a moment after this page is opened.
 
 [setting.52]
 key=show
 type=button
 title=Check Again
 page=status
-summary=What the light follows at this moment.
+summary=The rows here follow the car for 3 minutes. This starts them again.
 button=Show
 run=bin/status.sh
 
@@ -535,7 +535,7 @@ choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
 show-if=drive_on=1
 
 [setting.63]
-key=drive_seen
+key=drive_had
 type=hidden
 
 [setting.64]
@@ -545,7 +545,7 @@ title=N
 page=advanced
 default=speed
 choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
-show-if=drive_seen=1|3|5|7
+show-if=drive_had=1|3|5|7
 
 [setting.65]
 key=drive_custom
@@ -554,7 +554,7 @@ title=Custom
 page=advanced
 default=speed
 choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
-show-if=drive_seen=2|3|6|7
+show-if=drive_had=2|3|6|7
 
 [setting.66]
 key=drive_other
@@ -563,7 +563,7 @@ title=Other, such as GT
 page=advanced
 default=speed
 choices=efficiency:Efficiency|speed:Speed Limit|static:Color|off:Off
-show-if=drive_seen=4|5|6|7
+show-if=drive_had=4|5|6|7
 
 [setting.67]
 key=report

@@ -2,7 +2,7 @@
 
 # gen5w-YAALM
 
-**0.10.4, a test version**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6, and now to be tried on Hyundais
+**0.10.5, a test version**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6, and now to be tried on Hyundais
 
 Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small
 service, set up on its page in NEMESIS Manager.
@@ -69,9 +69,9 @@ On the *Advanced* page, off as installed. Each drive mode then has a mode of its
   (*Write to Log* in that mode).
 - An EV6 tells its drive mode only at the moment it is chosen. At a start it is Eco if it was Eco before, and Normal after any other,
   as the car's manual has it. Before the first change after installing this, it isn't known, and the *Mode* on the main page counts.
-  The *Status* page shows it.
+  The *Status* page shows it, and follows the car for 3 minutes after it was opened.
 - The *Mode* on the main page shows whose settings you see, *Off* there is off.
-- A drive mode has to be kept for 2 seconds, so that going through them with the button changes nothing in between.
+- A drive mode has to be kept for 1.5 seconds, so that going through them with the button changes nothing in between.
 - With the car off, it stays as it was. A random color stays the same for the drive, also after another mode in between.
 - The drive mode is only read from what the head unit has heard. Nothing is sent to the car for it.
 
@@ -139,7 +139,7 @@ It was called gen5w-Simple-Ambient up to 0.2.0. NEMESIS takes this for another p
 are not carried over.
 
 1. Uninstall any other lighting package first (Ambient+, Light Vibes, Light Studio, Synesthesia). NEMESIS 1.18.0 or later is needed.
-2. Unzip `gen5w-yaalm-0.10.4-test.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
+2. Unzip `gen5w-yaalm-0.10.5-test.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
 3. Parked, plug it in and confirm. Then open **gen5w-YAALM** in NEMESIS Manager and pick a mode.
 
 **Remove:** uninstall it in NEMESIS. The car's own light comes back.
