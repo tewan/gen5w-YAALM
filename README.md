@@ -2,7 +2,7 @@
 
 # gen5w-YAALM
 
-**0.10.5, a test version**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6, and now to be tried on Hyundais
+**0.10.6, a test version**, a [NEMESIS](https://github.com/xwtk/hmg_nemesis) package for the Kia EV6, and now to be tried on Hyundais
 
 Yet Another Ambient Light Mod. Three calm modes for the ambient light. No app and no patches: one small
 service, set up on its page in NEMESIS Manager.
@@ -139,7 +139,7 @@ It was called gen5w-Simple-Ambient up to 0.2.0. NEMESIS takes this for another p
 are not carried over.
 
 1. Uninstall any other lighting package first (Ambient+, Light Vibes, Light Studio, Synesthesia). NEMESIS 1.18.0 or later is needed.
-2. Unzip `gen5w-yaalm-0.10.5-test.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
+2. Unzip `gen5w-yaalm-0.10.6-test.zip` to the root of a FAT32 stick: `NEMESIS.data` and `packages/`.
 3. Parked, plug it in and confirm. Then open **gen5w-YAALM** in NEMESIS Manager and pick a mode.
 
 **Remove:** uninstall it in NEMESIS. The car's own light comes back.

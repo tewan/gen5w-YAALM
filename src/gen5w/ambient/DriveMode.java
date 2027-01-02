@@ -80,6 +80,9 @@ final class DriveMode {
         pulseAt = -1;
     }
 
+    /** a number is heard and not let go yet: a 0 now belongs to it */
+    boolean pulsing() { return pulseAt >= 0; }
+
     /** not a number known here: the popup's picture can tell */
     boolean odd() { return next == OTHER; }
 

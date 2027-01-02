@@ -432,7 +432,7 @@ final class Engine {
         else if (readySince < 0) readySince = now;
         for (long[] e : car.driveModes()) {
             // as the car wakes up, a 0 is no choice of the driver's
-            if (readySince < 0 || e[1] == 0 && e[0] - readySince < 5000) continue;
+            if (readySince < 0 || e[1] == 0 && e[0] - readySince < 5000 && !driveMode.pulsing()) continue;
             heard += (heard.isEmpty() ? "" : ", ") + e[1];
             if (driveMode.hear(e[0], (int) e[1])) heardAt = e[0];
         }

@@ -24,6 +24,7 @@ final class DrivePulses extends Binder {
 
     private final Binder token = new Binder();
     private final List<long[]> heard = new ArrayList<long[]>();
+    private final Object lock = new Object();
     private IBinder car;
     private volatile int event;
     private long tried = -AGAIN_MS;
@@ -38,7 +39,7 @@ final class DrivePulses extends Binder {
     /** those since the last time: when, in Android's running time, and its number */
     List<long[]> take() {
         listen();
-        synchronized (heard) {
+        synchronized (lock) {
             List<long[]> l = new ArrayList<long[]>(heard);
             heard.clear();
             return l;
@@ -47,7 +48,7 @@ final class DrivePulses extends Binder {
 
     /** so long, or until there is one */
     void rest(long ms) throws InterruptedException {
-        synchronized (heard) { if (heard.isEmpty()) heard.wait(ms); }
+        synchronized (lock) { if (heard.isEmpty()) lock.wait(ms); }
     }
 
     String told() { return count + " heard" + (log == null ? "" : " in the system log") + ", last " + last + (wrong.isEmpty() ? "" : " (" + wrong + ")"); }
@@ -139,10 +140,10 @@ final class DrivePulses extends Binder {
     private void add(int v, long at) {
         last = v;
         count++;
-        synchronized (heard) {
+        synchronized (lock) {
             heard.add(new long[] { at, v });
             if (heard.size() > 100) heard.remove(0);
-            heard.notifyAll();
+            lock.notifyAll();
         }
     }
 

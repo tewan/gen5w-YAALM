@@ -15,14 +15,22 @@ public final class Main {
 
     private Main() { }
 
+    /** where it happened */
+    private static String at(Throwable e) { return e.getStackTrace().length == 0 ? "" : " at " + e.getStackTrace()[0]; }
+
     public static void main(String[] args) throws Exception {
         DIR.mkdirs();
         RUN.mkdirs();
-        RealCar car = new RealCar(DIR);
+        final RealCar car = new RealCar(DIR);
+        // a fault in a thread at the side is noted and doesn't end the service
+        Thread.setDefaultUncaughtExceptionHandler(new Thread.UncaughtExceptionHandler() {
+            @Override public void uncaughtException(Thread t, Throwable e) { car.log("failed at the side: " + e + at(e)); }
+        });
         if (args.length > 0 && args[0].equals("restore")) {
             Engine.giveBack(car);
             System.exit(0);         // Android's binder threads would keep it running
         }
+        RealCar.write(new File(RUN, "pid"), "" + android.os.Process.myPid(), false);
         Engine engine = new Engine(car);
         String told = "", failed = "", found = "";
         Live live = new Live(car, new File(RUN, "open"));
@@ -46,13 +54,13 @@ public final class Main {
                     RealCar.write(new File(RUN, "drive"), b.toString(), false);
                 }
                 failed = "";
-            } catch (Exception e) {
-                String w = String.valueOf(e);
+                car.rest(engine.quick() ? 250 : 1000);
+            } catch (Throwable e) {
+                String w = e + at(e);
                 if (!w.equals(failed)) car.log("failed: " + w);     // once, not every second
                 failed = w;
                 Thread.sleep(9000);
             }
-            car.rest(engine.quick() ? 250 : 1000);
         }
     }
 }

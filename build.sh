@@ -9,6 +9,7 @@ trap 'rm -rf "$t"' EXIT
 mkdir "$t/main" "$t/test"
 javac --release 8 -Xlint:-options -cp "$android" -d "$t/main" src/gen5w/ambient/*.java
 javac --release 8 -Xlint:-options -cp "$t/main:$android" -d "$t/test" test/gen5w/ambient/*.java
+python3 test/refs.py "$android" "$t/main"
 java -cp "$t/main:$t/test:$android" gen5w.ambient.AmbientTest
 mkdir "$t/framework"
 javac --release 8 -Xlint:-options -d "$t/framework" $(find test/framework -name '*.java') src/gen5w/ambient/DrivePulses.java

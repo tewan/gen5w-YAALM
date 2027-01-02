@@ -534,6 +534,9 @@ public final class AmbientTest {
         d.press(2); d.go(5, 62, 5.0);
         is("heard now, no longer since the start", d.e.found(0).contains("drive_text=Eco, so"), true);
 
+        d = new Drive(s); d.car.pulses.add(new long[] {d.t, 15}); d.go(1, 0, 5.0); d.press(6); d.go(4, 0, 5.0);      // the user's log of 01-02 07:33
+        is("the button right after the service started", d.e.status().startsWith("Snow: "), true);
+
         d = new Drive(s); d.car.sign = 60; d.go(700, 62, 5.0);          // an Elantra N keeps it
         d.car.pulses.add(new long[] {d.t, 6}); d.go(70, 62, 5.0);
         is("N: as picked", hex(d.car.shows) + d.e.status().startsWith("N: "), hex(0x51e176) + "true");
